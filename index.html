@@ -1,0 +1,2795 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+try {
+  var saved = localStorage.getItem('qc-maint-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.querySelector('meta[name="color-scheme"]').content = saved;
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+<title>Qualicentra Maintenance Module — Floor-to-Boardroom Prototype</title>
+<style>
+/* ==========================================================================
+   Qualicentra Approved Design Tokens (2026-12-27) — Light & Dark
+   ========================================================================== */
+:root {
+  color-scheme: light dark;
+  --text: #243249;
+  --quiet-text: #55627a;
+  --page: #f5f7fa;
+  --card: #ffffff;
+  --line: #d5dae3;
+  --fine-line: #e9ecf2;
+  --border: #7c879c;
+  --tint: #e4e9f1;
+  --main: #243249;
+  --on-main: #ffffff;
+  --link: #34598f;
+  --chart: #243249;
+  --step-done: #34598f;
+  --late: #b3261e;
+  --late-ground: #fce8e6;
+  --due-soon: #7a4700;
+  --due-soon-ground: #fdf0d3;
+  --done: #2f6f1d;
+  --done-ground: #e6f3dc;
+  --menu-ground: #243249;
+  --menu-text: #ffffff;
+  --menu-quiet-text: #c9d2e1;
+  --menu-open: #3d4f6f;
+  --menu-line: #3d4f6f;
+  --menu-border: #7488a8;
+  --menu-search: #31415d;
+  --logo-outer: #243249;
+  --logo-center: #067a62;
+  --brand-teal: #067a62;
+
+  --font-display: "Figtree", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  --space-block-gap: 14px;
+  --space-card-gap: 12px;
+  --corner-state: 6px;
+  --corner-field: 7px;
+  --corner-button: 8px;
+  --corner-card: 12px;
+  --corner-operator-button: 14px;
+  --shadow-tooltip: 0 4px 16px rgba(0,0,0,.22);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]),
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #eef1f7;
+  --quiet-text: #b4bfd1;
+  --page: #141c2b;
+  --card: #1f2a3e;
+  --line: #3a475e;
+  --fine-line: #313d53;
+  --border: #7488a8;
+  --tint: #2f3d56;
+  --main: #a9c4ee;
+  --on-main: #141c2b;
+  --link: #a9c4ee;
+  --chart: #8fb4ea;
+  --step-done: #5f7fb0;
+  --late: #ffb4ab;
+  --late-ground: #5a2320;
+  --due-soon: #ffd98a;
+  --due-soon-ground: #4d3a12;
+  --done: #8fd07a;
+  --done-ground: #22401b;
+  --menu-ground: #0b111c;
+  --menu-text: #ffffff;
+  --menu-quiet-text: #c0cadb;
+  --menu-open: #26344d;
+  --menu-line: #2b3950;
+  --menu-border: #6b7fa0;
+  --menu-search: #18233a;
+  --logo-outer: #ffffff;
+  --logo-center: #12a082;
+  --brand-teal: #12a082;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 400 15px/21px var(--font-body);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+h1, h2, h3, h4 { font-family: var(--font-display); margin: 0; font-weight: 600; }
+p { margin: 0; }
+
+/* Icons & Logo */
+.i {
+  width: 19px; height: 19px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.logo { width: 25px; height: 28px; flex: none; }
+.logo-nav .lk { fill: #ffffff; }
+.logo-nav .lg { fill: #12a082; }
+.logo-light .lk { fill: var(--logo-outer); }
+.logo-light .lg { fill: var(--logo-center); }
+
+/* ==========================================================================
+   Top Prototype Story Strip (Floor -> Boardroom Journey Control)
+   ========================================================================== */
+.story-bar {
+  background: #172133;
+  color: #ffffff;
+  border-bottom: 1px solid #2f405e;
+  padding: 8px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  flex: none;
+  z-index: 20;
+}
+.story-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 14px/1.2 var(--font-display);
+  white-space: nowrap;
+}
+.story-pill {
+  font: 500 12px/1 var(--font-body);
+  background: #067a62;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.story-steps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1 1 480px;
+}
+.story-steps::-webkit-scrollbar { display: none; }
+.story-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 34px;
+  border-radius: 8px;
+  border: 1px solid #3c5072;
+  background: transparent;
+  color: #c9d2e1;
+  font: 500 13px/1.2 var(--font-body);
+  white-space: nowrap;
+  flex: none;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.story-step:hover { background: #263651; color: #ffffff; }
+.story-step[aria-current="step"] {
+  background: #ffffff;
+  color: #243249;
+  border-color: #ffffff;
+  font-weight: 600;
+}
+.story-step .num {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 700;
+  background: #314568; color: #ffffff;
+}
+.story-step[aria-current="step"] .num { background: #243249; color: #ffffff; }
+.story-step.completed .num { background: #12a082; color: #ffffff; }
+.story-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.story-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  min-height: 34px;
+  border-radius: 8px;
+  border: 1px solid #4c6288;
+  background: #22304a;
+  color: #eef1f7;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.story-toggle:hover { background: #2d4061; }
+.story-toggle[aria-pressed="true"] {
+  background: #fdf0d3;
+  color: #7a4700;
+  border-color: #fdf0d3;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   App Frame (Qualicentra Approved Layout)
+   ========================================================================== */
+.app-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--page);
+  color: var(--text);
+  overflow: hidden;
+  position: relative;
+}
+
+/* Left Navy Sidebar */
+.sidebar {
+  width: 232px;
+  flex: none;
+  background: var(--menu-ground);
+  color: var(--menu-text);
+  border-right: 1px solid var(--menu-line);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sidebar.collapsed { width: 58px; padding: 12px 8px; align-items: center; }
+.sidebar.collapsed .hide-rail { display: none !important; }
+.sidebar.collapsed .ni { width: 42px; height: 38px; padding: 0; justify-content: center; }
+.sidebar.collapsed .brand-row { padding: 0 0 10px; justify-content: center; }
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px 12px;
+}
+.brand-name { font: 600 18px/1.2 var(--font-display); color: #ffffff; }
+.plant-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--menu-border);
+  background: transparent;
+  color: var(--menu-text);
+  font-size: 14px;
+  text-align: left;
+}
+.plant-btn:hover { background: var(--menu-open); }
+.nav-group {
+  margin: 12px 0 2px;
+  padding: 0 10px;
+  font: 500 13px/17px var(--font-body);
+  color: var(--menu-quiet-text);
+}
+.ni {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--menu-text);
+  font-size: 14.5px;
+  text-align: left;
+  position: relative;
+}
+.ni .i { color: var(--menu-quiet-text); }
+.ni:hover { background: rgba(255,255,255,0.08); }
+.ni.on { background: var(--menu-open); font-weight: 600; }
+.ni.on .i { color: #ffffff; }
+.ni .badge {
+  margin-left: auto;
+  background: var(--late-ground);
+  color: var(--late);
+  border-radius: 9px;
+  padding: 0 7px;
+  font: 600 12.5px/18px var(--font-body);
+}
+.ni .tag-mini {
+  margin-left: auto;
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.12);
+  color: var(--menu-quiet-text);
+}
+.sidebar :focus-visible { outline-color: #ffffff; }
+
+/* Main Column */
+.main-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  min-height: 59px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.ib {
+  width: 38px; height: 38px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.ib:hover { background: var(--tint); }
+.topbar-title {
+  font: 600 15px/21px var(--font-body);
+  color: var(--text);
+}
+.topbar-role {
+  font: 500 13px/17px var(--font-body);
+  background: var(--tint);
+  color: var(--quiet-text);
+  padding: 3px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.search-box {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--page);
+  border-radius: 8px;
+  padding: 7px 12px;
+  color: var(--quiet-text);
+  font-size: 14px;
+  width: 196px;
+}
+.search-box input {
+  border: 0; background: none; width: 100%; font-size: 14px; color: var(--text);
+}
+.search-box input:focus { outline: none; }
+.avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--text);
+  display: inline-grid; place-items: center;
+  font: 600 13px/1 var(--font-body);
+  border: 0;
+  flex: none;
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.page-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-block-gap);
+}
+.page-scroll > * { flex: none; }
+
+/* Quality Buddy Panel */
+.buddy {
+  width: 274px;
+  flex: none;
+  background: var(--card);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.buddy.closed { width: 54px; align-items: center; padding: 12px 6px; }
+.buddy.closed .buddy-open-only { display: none; }
+.buddy header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.buddy header b { font: 700 15px/21px var(--font-display); flex: 1; }
+.buddy-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.buddy-note {
+  background: var(--page);
+  border-radius: 10px;
+  padding: 11px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  border: 1px solid var(--fine-line);
+}
+.buddy-note.alert {
+  background: var(--due-soon-ground);
+  border-color: var(--due-soon);
+}
+.buddy-src {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+  font-size: 12.5px;
+  color: var(--quiet-text);
+}
+.cite-btn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--link);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.cite-btn:hover { border-color: var(--link); }
+.buddy-ask {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 6px;
+}
+.buddy-ask input {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: var(--card);
+  font-size: 13.5px;
+}
+
+/* ==========================================================================
+   Core Qualicentra Components
+   ========================================================================== */
+.ph {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ph h1 { font: 600 22px/25.3px var(--font-display); }
+.ph .sub-line { color: var(--quiet-text); font-size: 15px; margin-top: 3px; }
+.crumb { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--quiet-text); margin-bottom: 4px; }
+.crumb button { border: 0; background: none; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+
+.btn-pri {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: var(--main); color: var(--on-main);
+  border: 0; border-radius: var(--corner-button);
+  padding: 9px 15px; min-height: 39px;
+  font: 500 15px/21px var(--font-body);
+  white-space: nowrap;
+}
+.btn-pri:hover { filter: brightness(1.12); }
+.btn-pri:active { transform: translateY(1px); }
+.btn-pri:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-sec {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--corner-button);
+  padding: 7px 13px; min-height: 36px;
+  font: 500 14px/19.6px var(--font-body);
+  white-space: nowrap;
+}
+.btn-sec:hover { border-color: var(--text); background: var(--page); }
+.btn-wide { width: 100%; min-height: 52px; font-size: 17px; padding: 14px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-card);
+  padding: 14px 16px;
+}
+.card-title {
+  font: 600 15px/17.25px var(--font-display);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hint { color: var(--quiet-text); font-size: 14px; }
+
+/* Tags / States */
+.tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  font: 500 13px/17px var(--font-body);
+  padding: 2px 8px;
+  border-radius: var(--corner-state);
+  background: var(--tint); color: var(--quiet-text);
+  white-space: nowrap;
+}
+.tag.late { background: var(--late-ground); color: var(--late); }
+.tag.due { background: var(--due-soon-ground); color: var(--due-soon); }
+.tag.done { background: var(--done-ground); color: var(--done); }
+.tag.main { background: var(--main); color: var(--on-main); }
+
+/* Banner / Note */
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-size: 14.5px;
+}
+.banner.due { background: var(--due-soon-ground); color: var(--text); }
+.banner.done { background: var(--done-ground); color: var(--text); }
+.banner.late { background: var(--late-ground); color: var(--text); }
+
+/* Accessible Tabs (Modern Web Guidance: aria-selected + pseudo-element underline) */
+.tablist {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: inline proximity;
+}
+.tablist::-webkit-scrollbar { display: none; }
+.tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 9px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--quiet-text);
+  font: 500 14.5px/20px var(--font-body);
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+.tab-btn .i { width: 16px; height: 16px; }
+.tab-btn:hover { color: var(--text); }
+.tab-btn[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.tab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--main);
+}
+
+/* KPI Figures */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-card-gap); }
+.kpi {
+  display: block; width: 100%; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--corner-card);
+  padding: 12px 16px;
+}
+.kpi.clickable:hover { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
+.kpi .kl { display: block; color: var(--quiet-text); font-size: 14px; }
+.kpi .kv { display: block; font: 600 28px/35px var(--font-display); margin: 2px 0; }
+.kpi .kv.warn { color: var(--late); }
+.kpi .kv.good { color: var(--done); }
+.kpi .kn { display: block; color: var(--quiet-text); font-size: 13.5px; }
+
+/* Grids */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-card-gap); }
+.rec-grid { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+
+/* Steps bar */
+.steps {
+  display: flex; gap: 6px; list-style: none; margin: 0; padding: 0;
+}
+.steps li {
+  flex: 1;
+  border-top: 5px solid var(--line);
+  padding-top: 5px;
+  font-size: 13.5px;
+  color: var(--quiet-text);
+}
+.steps li.dn { border-color: var(--step-done); color: var(--text); }
+.steps li.cu { border-color: var(--main); color: var(--text); font-weight: 600; }
+.steps li.ok { border-color: var(--done); color: var(--done); font-weight: 600; }
+
+/* Record Meta & Linked Cards */
+.meta {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px;
+  margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
+}
+.meta dt { color: var(--quiet-text); font-size: 13.5px; }
+.meta dd { margin: 0; font-weight: 500; font-size: 15px; }
+
+.con-list { display: grid; gap: 10px; }
+.con-card {
+  display: block; width: 100%; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 11px 14px;
+}
+.con-card.live:hover { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
+.con-card.standin { border: 1.5px dashed var(--border); }
+.con-card.saved { background: var(--done-ground); border-color: var(--done); }
+.con-card b { display: block; font-weight: 600; margin-bottom: 2px; }
+.con-card .desc { display: block; color: var(--quiet-text); font-size: 14px; }
+.con-card .mod-link {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: var(--link); font-size: 13px; margin-bottom: 4px; font-weight: 500;
+}
+.con-card .mod-link .i { width: 14px; height: 14px; }
+
+/* Rows */
+.row-item {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; text-align: left;
+  background: transparent; border: 0; border-bottom: 1px solid var(--fine-line);
+  padding: 10px 4px; min-height: 44px;
+}
+.row-item:last-child { border-bottom: 0; }
+.row-item.clickable:hover { background: var(--page); border-radius: 8px; }
+.ri {
+  width: 34px; height: 34px; border-radius: 8px;
+  background: var(--tint); color: var(--text);
+  display: grid; place-items: center; flex: none;
+}
+.rt { flex: 1; min-width: 0; }
+.rt b { display: block; font-weight: 500; font-size: 15px; }
+.rt small { display: block; color: var(--quiet-text); font-size: 13.5px; }
+.rd { font-size: 13.5px; color: var(--quiet-text); white-space: nowrap; text-align: right; }
+.rd.late { color: var(--late); font-weight: 600; }
+
+/* Responsive Data Table (Modern Web Guidance: container query + semantic headers) */
+.table-wrap {
+  overflow-x: auto;
+  container-type: inline-size;
+  max-width: 100%;
+}
+table.qc-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14.5px;
+}
+table.qc-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--quiet-text);
+  font-size: 13.5px;
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+table.qc-table td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--fine-line);
+  vertical-align: middle;
+}
+table.qc-table tbody tr:last-child td { border-bottom: 0; }
+table.qc-table tbody tr.clickable { cursor: pointer; }
+table.qc-table tbody tr.clickable:hover td { background: var(--page); }
+.link-num { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+@container (width < 540px) {
+  table.qc-table, table.qc-table thead, table.qc-table tbody, table.qc-table tr, table.qc-table td { display: block; }
+  table.qc-table thead { display: none; }
+  table.qc-table tbody tr {
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
+  }
+  table.qc-table td {
+    border: 0; padding: 3px 0; display: flex; justify-content: space-between; gap: 10px;
+  }
+  table.qc-table td::before {
+    content: attr(data-label);
+    color: var(--quiet-text);
+    font-size: 13px;
+    font-weight: 500;
+  }
+}
+
+/* Charts */
+.bars {
+  display: flex; gap: 10px; align-items: flex-end; height: 138px; padding-top: 12px;
+}
+.bar-col { flex: 1; text-align: center; font-size: 13px; color: var(--quiet-text); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.bar-val { font-weight: 600; color: var(--text); font-size: 13px; margin-bottom: 3px; }
+.bar-fill { width: 100%; max-width: 44px; background: var(--chart); border-radius: 4px 4px 0 0; transition: height .3s ease; }
+.bar-fill.highlight { background: var(--late); }
+.bar-lbl { margin-top: 4px; font-size: 12.5px; }
+
+/* Stacked Split Bar */
+.split-bar {
+  display: flex; height: 22px; border-radius: 6px; overflow: hidden;
+  background: var(--tint); margin: 8px 0;
+}
+.split-seg { height: 100%; transition: width .3s ease; }
+.split-legend { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 13.5px; }
+.split-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+/* QMS Health Score Bars (Approved Dec 28 Design) */
+.score-big { font: 600 48px/1 var(--font-display); }
+.q-row {
+  display: grid; grid-template-columns: 165px 1fr 44px; align-items: center; gap: 10px;
+  min-height: 30px; font-size: 14px;
+}
+.q-track { height: 8px; border-radius: 4px; background: var(--tint); overflow: hidden; }
+.q-fill { height: 100%; border-radius: 4px; background: var(--step-done); transition: width .35s ease; }
+.q-fill.warn { background: var(--late); }
+.q-fill.good { background: var(--done); }
+
+/* ==========================================================================
+   Stage 1: Operator Phone Frame (390px Approved Mobile Design)
+   ========================================================================== */
+.phone-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 410px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  max-width: 1060px;
+}
+.phone-frame {
+  width: 100%;
+  max-width: 390px;
+  background: var(--page);
+  border: 2px solid var(--border);
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow: 0 12px 34px rgba(15, 24, 40, 0.16);
+  display: flex;
+  flex-direction: column;
+  min-height: 670px;
+}
+.phone-top {
+  height: 62px;
+  background: var(--menu-ground);
+  color: #ffffff;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--menu-line);
+}
+.phone-plant {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--menu-border); border-radius: 8px;
+  padding: 5px 10px; font-size: 13.5px; color: #ffffff;
+}
+.phone-body {
+  flex: 1;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.phone-bot {
+  height: 66px;
+  background: var(--menu-ground);
+  color: #ffffff;
+  border-top: 1px solid var(--menu-line);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 6px;
+}
+.phone-bot-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 0; background: transparent; color: var(--menu-quiet-text);
+  border-radius: 8px; font-size: 12.5px;
+}
+.phone-bot-btn.on { background: var(--menu-open); color: #ffffff; font-weight: 600; }
+.op-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.op-big-btn {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--corner-operator-button);
+  padding: 14px;
+  min-height: 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+}
+.op-big-btn .i { width: 30px; height: 30px; margin-bottom: auto; }
+.op-big-btn b { font: 600 17px/20px var(--font-display); }
+.op-big-btn small { color: var(--quiet-text); font-size: 13.5px; line-height: 1.3; }
+.op-big-btn.primary { background: var(--main); color: var(--on-main); border-color: var(--main); }
+.op-big-btn.primary small { color: var(--on-main); opacity: 0.88; }
+.op-big-btn:hover { box-shadow: 0 0 0 2px var(--main); }
+
+.chip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: 500 14.5px/1.2 var(--font-body);
+}
+.chip[aria-pressed="true"] {
+  background: var(--main);
+  color: var(--on-main);
+  border-color: var(--main);
+}
+.photo-box {
+  width: 100%;
+  min-height: 116px;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  text-align: center;
+}
+.photo-box.taken {
+  border-style: solid;
+  border-color: var(--done);
+  background: var(--done-ground);
+}
+
+/* Form controls */
+.fld-label { display: block; font-size: 14px; color: var(--quiet-text); margin-bottom: 4px; font-weight: 500; }
+.fld-input, .fld-select, .fld-textarea {
+  width: 100%;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--corner-field);
+  padding: 9px 12px;
+  font-size: 15px;
+}
+.check-row {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 9px 10px; border-radius: 8px;
+  border: 1px solid var(--fine-line);
+  background: var(--page);
+  cursor: pointer;
+}
+.check-row input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--main); flex: none; }
+.check-row.checked { background: var(--done-ground); border-color: var(--done); }
+
+/* Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  background: #243249;
+  color: #ffffff;
+  border: 1px solid #7488a8;
+  border-radius: 10px;
+  padding: 11px 18px;
+  font-size: 14.5px;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.3);
+  z-index: 50;
+  max-width: min(560px, 92vw);
+}
+
+/* Modal Dialog */
+dialog.qc-dialog {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0;
+  max-width: min(640px, 94vw);
+  width: 100%;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+}
+dialog.qc-dialog::backdrop { background: rgba(11, 17, 28, 0.55); }
+.dlg-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px; border-bottom: 1px solid var(--line);
+}
+.dlg-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; max-height: 72vh; overflow-y: auto; }
+.dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+
+/* Responsive */
+@media (max-width: 1120px) {
+  .buddy { display: none; }
+  .rec-grid, .phone-stage { grid-template-columns: 1fr; }
+}
+@media (max-width: 820px) {
+  .sidebar { display: none; }
+  .kpis, .two { grid-template-columns: 1fr; }
+  .search-box { display: none; }
+  .page-scroll { padding: 16px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- Top Floor-to-Boardroom Scenario Strip -->
+<header class="story-bar" aria-label="Floor to boardroom scenario controls">
+  <div class="story-brand">
+    <svg class="logo logo-nav" viewBox="6 2 52 60" aria-hidden="true" style="width:20px;height:22px"><path class="lk" d="M8.52 15.56L32 2L55.48 15.56L45.98 21.04L32 12.97L18.02 21.04zM57.98 19.89L57.98 47L34.5 60.56L34.5 49.59L48.48 41.52L48.48 25.37zM29.5 60.56L6.02 47L6.02 19.89L15.52 25.37L15.52 41.52L29.5 49.59z"/><path class="lg" d="M32 19.5L42.83 25.75L42.83 38.25L32 44.5L21.17 38.25L21.17 25.75z"/></svg>
+    <span>Maintenance prototype</span>
+    <span class="story-pill">Live state</span>
+  </div>
+  <nav class="story-steps" aria-label="Scenario stages" id="storySteps"></nav>
+  <div class="story-controls">
+    <button type="button" class="story-toggle" id="standaloneBtn" aria-pressed="false" title="Switch off Problem solving, Scrap, and Process risk to verify standalone stand-in forms">
+      Other modules: On
+    </button>
+    <button type="button" class="story-toggle" id="themeBtn" aria-label="Switch light or dark theme">
+      Dark mode
+    </button>
+    <button type="button" class="story-toggle" id="resetBtn">
+      Reset scenario
+    </button>
+  </div>
+</header>
+
+<!-- Main Qualicentra App Shell -->
+<div class="app-shell">
+  <!-- Approved Navy Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="brand-row">
+      <svg class="logo logo-nav" viewBox="6 2 52 60" aria-hidden="true"><path class="lk" d="M8.52 15.56L32 2L55.48 15.56L45.98 21.04L32 12.97L18.02 21.04zM57.98 19.89L57.98 47L34.5 60.56L34.5 49.59L48.48 41.52L48.48 25.37zM29.5 60.56L6.02 47L6.02 19.89L15.52 25.37L15.52 41.52L29.5 49.59z"/><path class="lg" d="M32 19.5L42.83 25.75L42.83 38.25L32 44.5L21.17 38.25L21.17 25.75z"/></svg>
+      <span class="brand-name hide-rail">Qualicentra</span>
+    </div>
+    <button type="button" class="plant-btn hide-rail" id="plantBtn">
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9h16M9 20v-6h6v6"/></svg>
+      <span>Maple Ridge</span>
+    </button>
+    <div id="sideNav"></div>
+  </aside>
+
+  <!-- Center Column -->
+  <div class="main-col">
+    <div class="topbar">
+      <button type="button" class="ib" id="railBtn" aria-label="Collapse or expand menu">
+        <svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM9.5 5v14"/></svg>
+      </button>
+      <span class="topbar-title" id="topbarTitle">Maintenance</span>
+      <span class="topbar-role" id="topbarRole">Operator · Riley Okonkwo</span>
+      <div class="search-box">
+        <svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4"/></svg>
+        <input type="search" id="searchInput" placeholder="Search everything" aria-label="Search everything">
+      </div>
+      <button type="button" class="ib" id="buddyToggleBtn" aria-label="Toggle Quality Buddy">
+        <svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4z"/></svg>
+      </button>
+      <button type="button" class="avatar" id="avatarBtn" title="Active user role">RO</button>
+    </div>
+
+    <div class="workspace">
+      <main class="page-scroll" id="mainView" tabindex="-1"></main>
+
+      <!-- Quality Buddy Right Panel -->
+      <aside class="buddy" id="buddyPanel" aria-label="Quality Buddy">
+        <header>
+          <svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4z"/></svg>
+          <b class="buddy-open-only">Quality Buddy</b>
+          <button type="button" class="ib" id="buddyCloseBtn" aria-label="Collapse Quality Buddy">
+            <svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM14.5 5v14"/></svg>
+          </button>
+        </header>
+        <div class="buddy-body buddy-open-only" id="buddyBody"></div>
+        <form class="buddy-ask buddy-open-only" id="buddyForm">
+          <input type="text" id="buddyInput" placeholder="Ask Buddy about this plant">
+          <button type="submit" class="btn-sec" style="padding:5px 10px">Ask</button>
+        </form>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- Drill-Down / Import Modal -->
+<dialog class="qc-dialog" id="qcDialog" aria-labelledby="dlgTitle">
+  <div class="dlg-head">
+    <h3 id="dlgTitle">Details</h3>
+    <button type="button" class="ib" id="dlgClose" aria-label="Close dialog">
+      <svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body" id="dlgBody"></div>
+  <div class="dlg-foot" id="dlgFoot">
+    <button type="button" class="btn-sec" id="dlgDone">Close</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+/* ==========================================================================
+   Icon Paths (Exact Qualicentra Approved Set)
+   ========================================================================== */
+const IC = {
+  home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1',
+  doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  flow: 'M4 5h6v5H4zM14 14h6v5h-6zM7 10v6.5h7',
+  bulb: 'M9 18h6M10 21h4M12 3a6.5 6.5 0 0 0-4 11.6c.7.6 1 1.2 1 2.4h6c0-1.2.3-1.8 1-2.4A6.5 6.5 0 0 0 12 3z',
+  bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v5M12 16v.5',
+  gauge: 'M4 18a9 9 0 1 1 16 0M12 15l4-5',
+  wrench: 'M20 7a4.5 4.5 0 0 1-6 5.5L7.5 19a2.1 2.1 0 0 1-3-3L11 9.5A4.5 4.5 0 0 1 16.5 4L14 6.5 17.5 10z',
+  clip: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM8.5 14l2.5 2.5 4.5-5',
+  chart: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6',
+  cog: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  link: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',
+  cam: 'M4 8h3l2-2h6l2 2h3v11H4zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  check: 'M5 13l4 4L19 7',
+  alert: 'M12 4 3 20h18zM12 10v4M12 17v.5',
+  arrow: 'M5 12h14M13 6l6 6-6 6'
+};
+const ic = (name, size = 19) =>
+  `<svg class="i" style="width:${size}px;height:${size}px" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[name] || IC.doc}"/></svg>`;
+
+/* Inline SVG mockup photo of Molding cell 2 hydraulic manifold */
+const PHOTO_FAULT_SVG = `<svg viewBox="0 0 320 118" width="100%" height="96" role="img" aria-label="Photo of hydraulic manifold leak and vibration gauge on Molding cell 2" style="border-radius:8px;display:block">
+  <rect width="320" height="118" fill="#1e293b"/>
+  <rect x="14" y="16" width="132" height="86" rx="8" fill="#334155" stroke="#64748b"/>
+  <rect x="30" y="34" width="100" height="22" rx="4" fill="#475569"/>
+  <circle cx="52" cy="45" r="5" fill="#94a3b8"/><circle cx="108" cy="45" r="5" fill="#94a3b8"/>
+  <path d="M80 56 v26" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="80" cy="88" rx="22" ry="6" fill="#d97706" opacity="0.65"/>
+  <circle cx="232" cy="56" r="34" fill="#f8fafc" stroke="#94a3b8" stroke-width="3"/>
+  <path d="M232 56 L254 39" stroke="#b3261e" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="232" cy="56" r="4" fill="#243249"/>
+  <text x="198" y="106" fill="#fde68a" font-size="11" font-family="system-ui, sans-serif">EQ-MC2 · 08:14 · Seal weep</text>
+</svg>`;
+
+const PHOTO_DONE_SVG = `<svg viewBox="0 0 320 100" width="100%" height="84" role="img" aria-label="Photo of clean replaced hydraulic seal and normal pressure gauge" style="border-radius:8px;display:block">
+  <rect width="320" height="100" fill="#1f2a3e"/>
+  <rect x="14" y="14" width="134" height="72" rx="8" fill="#334155" stroke="#8fd07a"/>
+  <rect x="30" y="32" width="102" height="22" rx="4" fill="#475569"/>
+  <rect x="70" y="54" width="20" height="10" rx="2" fill="#12a082"/>
+  <circle cx="234" cy="48" r="28" fill="#f8fafc" stroke="#2f6f1d" stroke-width="3"/>
+  <path d="M234 48 L224 28" stroke="#2f6f1d" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="234" cy="48" r="3.5" fill="#243249"/>
+  <text x="184" y="90" fill="#8fd07a" font-size="11" font-family="system-ui, sans-serif">Seal HS-42 fitted · Dry</text>
+</svg>`;
+
+/* ==========================================================================
+   Live Application State (Maple Ridge Plant)
+   ========================================================================== */
+function createInitialState() {
+  return {
+    stage: 1, // 1=Floor Phone, 2=Tech WO, 3=Quality Checked, 4=Maint Module, 5=Boardroom
+    maintTab: 'dashboard', // dashboard | workorders | equipment | reports | setup
+    activeWoId: 'MO-234',
+    otherModulesOn: true, // toggle standalone vs connected mode
+    railCollapsed: false,
+    buddyClosed: false,
+    cmmsBridgeOn: false,
+    // Stage 1 Floor Phone sub-state
+    floorScreen: 'home', // home | qr | form | sent
+    floorMachine: 'EQ-MC2',
+    floorSymptom: 'Excess vibration',
+    floorPhoto: false,
+    floorNote: 'Platen vibrates on clamp close, light hydraulic oil weep under manifold.',
+    // Work orders (MO-234 created live from Stage 1, or auto-created if jumping to Stage 2+)
+    mo234Created: false,
+    workOrders: [
+      {
+        id: 'MO-228',
+        what: 'Change the hydraulic filter',
+        equipId: 'EQ-MC2',
+        machine: 'Molding cell 2',
+        kind: 'Planned',
+        step: 0, // 0=Planned, 1=Started, 2=Done, 3=Checked
+        due: 'Was due Dec 22',
+        overdue: true,
+        who: 'Ana Duarte',
+        downtime: { repair: 0, parts: 0, tech: 0 },
+        cost: { labor: 0, parts: 0 },
+        note: '500-hour filter change overdue by 8 days.',
+        checklist: [
+          { text: 'Lock out main pump & relieve pressure', done: false },
+          { text: 'Replace return hydraulic filter HF-19', done: false },
+          { text: 'Check oil cleanliness & top off tank', done: false }
+        ]
+      },
+      {
+        id: 'MO-231',
+        what: 'Clean the vents, 20,000 shots',
+        equipId: 'EQ-T118',
+        machine: 'Tool T-118',
+        kind: 'Planned',
+        step: 1,
+        due: 'Due Dec 30',
+        overdue: false,
+        who: 'Ana Duarte',
+        downtime: { repair: 35, parts: 0, tech: 0 },
+        cost: { labor: 65, parts: 18 },
+        note: 'Part of the fix for PS-0412 (short shots on cavity 3).',
+        checklist: [
+          { text: 'Remove insert & clean all 8 vents', done: true },
+          { text: 'Inspect cavity 3 vent depth with pin gauge', done: false }
+        ]
+      },
+      {
+        id: 'MO-233',
+        what: 'Fit guard interlock on insert press',
+        equipId: 'EQ-IP1',
+        machine: 'Insert press',
+        kind: 'Repair',
+        step: 0,
+        due: 'Due Jan 5',
+        overdue: false,
+        who: 'Marco Silva',
+        downtime: { repair: 0, parts: 0, tech: 0 },
+        cost: { labor: 0, parts: 0 },
+        note: 'Linked from Safety near-miss HS-0071.',
+        checklist: [
+          { text: 'Mount door interlock switch', done: false },
+          { text: 'Test press stop on door open', done: false }
+        ]
+      },
+      {
+        id: 'MO-226',
+        what: 'Replace leaking hydraulic hose',
+        equipId: 'EQ-MC2',
+        machine: 'Molding cell 2',
+        kind: 'Breakdown',
+        step: 3,
+        due: 'Dec 18',
+        overdue: false,
+        who: 'Ana Duarte',
+        downtime: { repair: 90, parts: 120, tech: 30 },
+        cost: { labor: 180, parts: 310 },
+        note: 'Hose burst during Shift B. Waited 2 hours for spare fitting.',
+        checklist: [{ text: 'Fit replacement hose & pressure test', done: true }]
+      },
+      {
+        id: 'MO-219',
+        what: 'Hydraulic pressure spike & vibration',
+        equipId: 'EQ-MC2',
+        machine: 'Molding cell 2',
+        kind: 'Breakdown',
+        step: 3,
+        due: 'Dec 6',
+        overdue: false,
+        who: 'Ana Duarte',
+        downtime: { repair: 110, parts: 60, tech: 40 },
+        cost: { labor: 210, parts: 245 },
+        note: 'Adjusted relief valve; seal wear noted.',
+        checklist: [{ text: 'Reset relief pressure & run 10 cycles', done: true }]
+      }
+    ],
+    // Live state for MO-234 (the hero work order of the journey)
+    mo234: {
+      id: 'MO-234',
+      what: 'Excess vibration on clamp close',
+      equipId: 'EQ-MC2',
+      machine: 'Molding cell 2',
+      processStep: '30 Mold cover · Part MRC-3311',
+      kind: 'Breakdown',
+      step: 0, // 0=Planned, 1=Started, 2=Done, 3=Checked
+      due: 'Today',
+      overdue: false,
+      reportedBy: 'Riley Okonkwo',
+      who: 'Ana Duarte',
+      downtime: { repair: 45, parts: 35, tech: 10 }, // minutes
+      partUsed: 'Hydraulic seal kit HS-42',
+      partCost: 185,
+      laborCost: 135,
+      donePhoto: false,
+      checklist: [
+        { text: 'Lock out press & inspect manifold seal', done: false },
+        { text: 'Fit replacement seal kit HS-42', done: false },
+        { text: 'Check cavity 3 vent clearance while open', done: false },
+        { text: 'Pressure test & confirm guards clear', done: false }
+      ],
+      // Stage 3 Quality Checked gate
+      safeVerified: false,
+      firstPartOk: false,
+      affectedParts: 'yes', // 'yes' | 'no'
+      holdCreated: false,
+      escalated8D: false,
+      overhaulScheduled: false,
+      // Stand-in form state when other modules are off
+      standinSaved: { problem: false, risk: false, scrap: false }
+    },
+    // Shared Equipment Register (canonical IDs across Maintenance, Calibration, FMEA, Scrap)
+    equipment: [
+      {
+        id: 'EQ-MC2',
+        name: 'Molding cell 2',
+        type: '220T Injection press',
+        criticality: 'High',
+        owner: 'Luca Brandt',
+        lastCare: 'Nov 24',
+        nextCare: 'Overdue (Dec 22)',
+        overdue: true,
+        fmeaRef: 'Step 30 · Line 30.2 (Short shot)',
+        calibRef: 'HG-14 (in date)',
+        sparesNote: 'Seal kit HS-42 (0 in stock — order 2), Filter HF-19 (2)',
+        preservation: 'In production',
+        predictive: 'Quarterly oil & vibration check',
+        baseDowntimeHrs: 7.5,
+        baseMaintCost: 1570,
+        baseCopqCost: 8100, // linked scrap NC-1180 + complaint PS-0412
+        linkedRecords: ['PS-0412', 'NC-1180', 'MO-228', 'MO-226', 'MO-219']
+      },
+      {
+        id: 'EQ-T118',
+        name: 'Tool T-118 (Dryer cover)',
+        type: '4-cavity mold',
+        criticality: 'High',
+        owner: 'Luca Brandt',
+        lastCare: 'Dec 8',
+        nextCare: 'Dec 30',
+        overdue: false,
+        fmeaRef: 'Step 30 · Line 30.2 (Cavity 3 vent)',
+        calibRef: 'Pin gauge PG-08 (in date)',
+        sparesNote: 'Ejector pins EP-11 (6 in stock)',
+        preservation: 'In press · Rust inhibitor on storage',
+        predictive: 'Not applicable — shot-count cleaning',
+        baseDowntimeHrs: 2.0,
+        baseMaintCost: 620,
+        baseCopqCost: 1950,
+        linkedRecords: ['PS-0412', 'MO-231']
+      },
+      {
+        id: 'EQ-IP1',
+        name: 'Insert press 1',
+        type: 'Pneumatic press',
+        criticality: 'Medium',
+        owner: 'Sam Ferreira',
+        lastCare: 'Dec 1',
+        nextCare: 'Jan 5',
+        overdue: false,
+        fmeaRef: 'Step 40 · Line 40.1 (Insert depth)',
+        calibRef: 'DG-03 (due Dec 28)',
+        sparesNote: 'Solenoid SV-04 (1 in stock)',
+        preservation: 'In production',
+        predictive: 'Not applicable — low-wear pneumatic',
+        baseDowntimeHrs: 1.5,
+        baseMaintCost: 480,
+        baseCopqCost: 1420,
+        linkedRecords: ['NC-1178', 'HS-0071', 'MO-233']
+      }
+    ],
+    // Targets in Set up (IATF 8.5.1.5 documented objectives)
+    targets: {
+      pmCompliance: 95,
+      maxBreakdownHrs: 12,
+      repeatThreshold: 3
+    },
+    boardroomActions: {
+      addedToPlan: false,
+      addedToReview: false,
+      sparesAction: false
+    },
+    buddyCustomMsgs: []
+  };
+}
+
+let state = createInitialState();
+
+/* ==========================================================================
+   Derived Live Intelligence Calculations (Floor -> Boardroom)
+   ========================================================================== */
+function getAllWorkOrders() {
+  return state.mo234Created ? [state.mo234, ...state.workOrders] : [...state.workOrders];
+}
+
+function getMetrics() {
+  const mo = state.mo234;
+  const created = state.mo234Created;
+  const extraMins = created ? (mo.downtime.repair + mo.downtime.parts + mo.downtime.tech) : 0;
+  const extraHrs = +(extraMins / 60).toFixed(1);
+
+  // Base month breakdown hours across plant = 11.0h (repair 320m, parts 245m, tech 95m = 660m)
+  const repairMins = 320 + (created ? mo.downtime.repair : 0);
+  const partsMins = 245 + (created ? mo.downtime.parts : 0);
+  const techMins = 95 + (created ? mo.downtime.tech : 0);
+  const totalMins = repairMins + partsMins + techMins;
+  const totalHrs = +(totalMins / 60).toFixed(1);
+
+  const overdueCount = state.workOrders.filter(w => w.overdue && w.step < 3).length;
+  // PM compliance: 23 of 25 due PMs completed on time = 92% (improves to 96% if MO-228 resolved)
+  const pmDue = 25;
+  const pmOnTime = overdueCount === 0 ? 24 : 23;
+  const pmPct = Math.round((pmOnTime / pmDue) * 100);
+
+  // Equipment Bad-Actor rollups (Downtime @ $220/hr + Maint labor/parts + Linked COPQ scrap/complaints)
+  const badActors = state.equipment.map(eq => {
+    let dtHrs = eq.baseDowntimeHrs;
+    let maintCost = eq.baseMaintCost;
+    let copqCost = eq.baseCopqCost;
+    let stops30d = eq.id === 'EQ-MC2' ? 2 : 1;
+    if (eq.id === 'EQ-MC2' && created) {
+      dtHrs = +(dtHrs + extraHrs).toFixed(1);
+      maintCost += (mo.step >= 2 ? (mo.partCost + mo.laborCost) : 0);
+      stops30d += 1;
+      if (mo.holdCreated) copqCost += 2800; // suspect lot 2612-04 (140 covers)
+    }
+    const dtCost = Math.round(dtHrs * 220);
+    const totalFailureCost = dtCost + maintCost + copqCost;
+    return { ...eq, dtHrs, dtCost, maintCost, copqCost, totalFailureCost, stops30d };
+  }).sort((a, b) => b.totalFailureCost - a.totalFailureCost);
+
+  // QMS Health Score (0-100) — live updates as user executes floor-to-boardroom actions
+  let qLookEarly = 78 + (created ? 4 : 0);
+  let qOnTime = overdueCount > 0 ? 74 : 88;
+  let qFixCause = 68 + (mo.escalated8D ? 14 : 0) + (mo.overhaulScheduled ? 6 : 0);
+  let qFixesLast = 64 + (mo.step === 3 ? 8 : 0) + (mo.overhaulScheduled ? 10 : 0);
+  let qBigRisks = 62 + (mo.holdCreated ? 8 : 0) + (mo.escalated8D ? 12 : 0) + (state.boardroomActions.addedToPlan ? 6 : 0);
+
+  let rawScore = Math.round((qLookEarly + qOnTime + qFixCause + qFixesLast + qBigRisks) / 5);
+  // Qualicentra rule: QMS health is capped at 59 while an unaddressed high risk / repeat failure has no action
+  const seriousRiskOpen = created && mo.step < 3 && !mo.escalated8D;
+  const qmsScore = seriousRiskOpen ? Math.min(59, rawScore) : rawScore;
+
+  // IATF 16949 8.5.1.5 readiness clauses
+  const clausesReady = 15 + (mo.step === 3 ? 1 : 0) + (mo.overhaulScheduled ? 1 : 0) + (state.boardroomActions.addedToReview ? 1 : 0);
+
+  return {
+    totalHrs, repairMins, partsMins, techMins, totalMins,
+    repairPct: Math.round((repairMins / totalMins) * 100),
+    partsPct: Math.round((partsMins / totalMins) * 100),
+    techPct: Math.max(0, 100 - Math.round((repairMins / totalMins) * 100) - Math.round((partsMins / totalMins) * 100)),
+    overdueCount, pmPct, pmOnTime, pmDue,
+    badActors,
+    qmsScore, seriousRiskOpen,
+    questions: [
+      ['Do we look early', qLookEarly],
+      ['Are we on time', qOnTime],
+      ['Do we fix the cause', qFixCause],
+      ['Do fixes last', qFixesLast],
+      ['Are big risks under control', qBigRisks]
+    ],
+    clausesReady
+  };
+}
+
+/* ==========================================================================
+   Toast & Modal Helpers
+   ========================================================================== */
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3800);
+}
+
+function openDialog(title, bodyHtml, footHtml) {
+  const dlg = document.getElementById('qcDialog');
+  document.getElementById('dlgTitle').textContent = title;
+  document.getElementById('dlgBody').innerHTML = bodyHtml;
+  if (footHtml) {
+    document.getElementById('dlgFoot').innerHTML = footHtml;
+  } else {
+    document.getElementById('dlgFoot').innerHTML = `<button type="button" class="btn-sec" onclick="document.getElementById('qcDialog').close()">Close</button>`;
+  }
+  dlg.showModal();
+}
+
+/* ==========================================================================
+   Navigation & Stage Transitions
+   ========================================================================== */
+const STAGES = [
+  { id: 1, short: 'Floor QR', title: 'Operator phone', role: 'Operator · Riley Okonkwo', initials: 'RO', top: 'Operator home' },
+  { id: 2, short: 'Tech work order', title: 'Maintenance execution', role: 'Technician · Ana Duarte', initials: 'AD', top: 'Maintenance' },
+  { id: 3, short: 'Quality Checked', title: 'Return-to-service gate', role: 'Quality · Luca Brandt', initials: 'LB', top: 'Maintenance' },
+  { id: 4, short: 'Maint dashboard', title: 'Maintenance module', role: 'Maint. Lead · Ana Duarte', initials: 'AD', top: 'Maintenance' },
+  { id: 5, short: 'Boardroom view', title: 'QMS health & Bad actors', role: 'Plant Manager · Jordan Patel', initials: 'JP', top: 'Home' }
+];
+
+function goToStage(stageId, opts = {}) {
+  state.stage = stageId;
+  // Ensure MO-234 exists if jumping directly to Stage 2+
+  if (stageId >= 2 && !state.mo234Created) {
+    state.mo234Created = true;
+    state.floorPhoto = true;
+    state.floorScreen = 'sent';
+  }
+  // If jumping directly to Stage 3 and MO-234 wasn't marked Done yet, set it ready for Quality Checked
+  if (stageId === 3 && state.mo234.step < 2) {
+    state.mo234.step = 2;
+    state.mo234.donePhoto = true;
+    state.mo234.checklist.forEach(c => c.done = true);
+  }
+  if (opts.maintTab) state.maintTab = opts.maintTab;
+  if (opts.woId) state.activeWoId = opts.woId;
+  render();
+  document.getElementById('mainView').scrollTop = 0;
+}
+
+/* ==========================================================================
+   Render Chrome (Story Bar, Sidebar, Topbar, Quality Buddy)
+   ========================================================================== */
+function renderChrome() {
+  const m = getMetrics();
+  const st = STAGES.find(s => s.id === state.stage);
+
+  // Story strip
+  const stepsEl = document.getElementById('storySteps');
+  stepsEl.innerHTML = STAGES.map(s => {
+    const done = (s.id === 1 && state.mo234Created)
+      || (s.id === 2 && state.mo234.step >= 2)
+      || (s.id === 3 && state.mo234.step === 3)
+      || (s.id === 4 && state.stage > 4);
+    return `<button type="button" class="story-step ${done ? 'completed' : ''}" data-stage="${s.id}" ${s.id === state.stage ? 'aria-current="step"' : ''}>
+      <span class="num">${done ? '✓' : s.id}</span>
+      <span>${s.short}</span>
+    </button>`;
+  }).join('');
+
+  stepsEl.querySelectorAll('[data-stage]').forEach(btn => {
+    btn.addEventListener('click', () => goToStage(Number(btn.dataset.stage)));
+  });
+
+  // Topbar
+  document.getElementById('topbarTitle').textContent = st.top;
+  document.getElementById('topbarRole').textContent = st.role;
+  document.getElementById('avatarBtn').textContent = st.initials;
+
+  // Standalone toggle label
+  const sb = document.getElementById('standaloneBtn');
+  sb.setAttribute('aria-pressed', String(!state.otherModulesOn));
+  sb.textContent = state.otherModulesOn ? 'Other modules: On' : 'Standalone mode (others Off)';
+
+  // Sidebar navigation (Qualicentra approved groups: Solve, Prevent, Run, Check)
+  const nav = document.getElementById('sideNav');
+  const onHome = state.stage === 5;
+  const onMaint = state.stage === 2 || state.stage === 3 || state.stage === 4;
+  const onFloor = state.stage === 1;
+  const openActionsCount = 2 + (state.mo234.holdCreated ? 1 : 0) + (state.boardroomActions.addedToPlan ? 1 : 0);
+
+  nav.innerHTML = `
+    <button type="button" class="ni ${onHome ? 'on' : ''}" data-nav="boardroom">
+      ${ic('home')} <span class="hide-rail">Home</span>
+    </button>
+    <button type="button" class="ni" data-nav="actions">
+      ${ic('list')} <span class="hide-rail">Actions</span> <span class="badge hide-rail">${openActionsCount}</span>
+    </button>
+    <button type="button" class="ni ${onFloor ? 'on' : ''}" data-nav="floor">
+      ${ic('qr')} <span class="hide-rail">Shop floor (phone)</span>
+    </button>
+    <div class="nav-group hide-rail">Solve</div>
+    ${state.otherModulesOn ? `
+      <button type="button" class="ni" data-nav="problem">${ic('bulb')} <span class="hide-rail">Problem solving</span></button>
+      <button type="button" class="ni" data-nav="scrap">${ic('bin')} <span class="hide-rail">Scrap and rework</span></button>
+    ` : `<div class="hide-rail" style="padding:4px 10px;font-size:12.5px;color:var(--menu-quiet-text)">Off in standalone test</div>`}
+    <div class="nav-group hide-rail">Prevent</div>
+    ${state.otherModulesOn ? `
+      <button type="button" class="ni" data-nav="risk">${ic('shield')} <span class="hide-rail">Process risk</span></button>
+    ` : `<div class="hide-rail" style="padding:4px 10px;font-size:12.5px;color:var(--menu-quiet-text)">Off in standalone test</div>`}
+    <div class="nav-group hide-rail">Run</div>
+    ${state.otherModulesOn ? `
+      <button type="button" class="ni" data-nav="calib">${ic('gauge')} <span class="hide-rail">Calibration</span></button>
+    ` : ''}
+    <button type="button" class="ni ${onMaint ? 'on' : ''}" data-nav="maint">
+      ${ic('wrench')} <span class="hide-rail">Maintenance</span>
+      ${m.overdueCount > 0 ? `<span class="badge hide-rail">${m.overdueCount}</span>` : ''}
+    </button>
+    <div class="nav-group hide-rail">Check</div>
+    <button type="button" class="ni" data-nav="audits">${ic('clip')} <span class="hide-rail">Audits</span></button>
+    <button type="button" class="ni" data-nav="goals">${ic('chart')} <span class="hide-rail">Goals and review</span></button>
+  `;
+
+  nav.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.nav;
+      if (target === 'boardroom') goToStage(5);
+      else if (target === 'floor') goToStage(1);
+      else if (target === 'maint') goToStage(4, { maintTab: 'dashboard' });
+      else if (target === 'actions') {
+        openDialog('Plant actions — Maple Ridge', `
+          <p class="hint">Shared actions across all modules. Maintenance overdue PMs and escalations appear here automatically.</p>
+          <div class="card">
+            <div class="row-item"><div class="ri">${ic('wrench')}</div><div class="rt"><b>Complete overdue hydraulic filter on Molding cell 2</b><small>MO-228 · Ana Duarte</small></div><span class="rd late">Was due Dec 22</span></div>
+            ${state.mo234.holdCreated ? `<div class="row-item"><div class="ri">${ic('bin')}</div><div class="rt"><b>Disposition suspect lot 2612-04 (140 covers)</b><small>NC-1182 · Triggered by MO-234 breakdown</small></div><span class="rd">Due Today</span></div>` : ''}
+            ${state.mo234.escalated8D ? `<div class="row-item"><div class="ri">${ic('bulb')}</div><div class="rt"><b>Root cause 8D for Molding cell 2 repeat hydraulic stops</b><small>${state.otherModulesOn ? 'PS-0415 · Luca Brandt' : 'Shared action · Luca Brandt'}</small></div><span class="rd">Due Jan 8</span></div>` : ''}
+            ${state.boardroomActions.sparesAction ? `<div class="row-item"><div class="ri">${ic('cog')}</div><div class="rt"><b>Stock 2 spare hydraulic seal kits (HS-42)</b><small>Cuts waiting-for-parts downtime by ~5.5 hrs/mo</small></div><span class="rd">Due Jan 4</span></div>` : ''}
+            <div class="row-item"><div class="ri">${ic('clip')}</div><div class="rt"><b>Train 2 operators on reaction plan</b><small>AUD-26-31 · Riley Okonkwo</small></div><span class="rd late">Was due Dec 22</span></div>
+          </div>
+        `);
+      } else {
+        showToast('Demo focuses on the Maintenance floor-to-boardroom flow. Use stages 1–5 above.');
+      }
+    });
+  });
+
+  renderBuddy(m);
+}
+
+function renderBuddy(m) {
+  const body = document.getElementById('buddyBody');
+  const mo = state.mo234;
+  let notes = [];
+
+  if (state.stage === 1) {
+    notes.push({
+      text: 'Tell me what you see on the machine. Scanning the QR label fills in the exact equipment ID and active part automatically.',
+      cites: ['EQ-MC2']
+    });
+    if (state.floorMachine === 'EQ-MC2') {
+      notes.push({
+        alert: true,
+        text: 'Molding cell 2 already had 2 hydraulic stops this month (MO-219, MO-226) and has an overdue filter change (MO-228). I will attach this history to the new work order.',
+        cites: ['MO-219', 'MO-226', 'MO-228']
+      });
+    }
+  } else if (state.stage === 2) {
+    notes.push({
+      alert: true,
+      text: `Repeat-failure pattern detected: this is the 3rd hydraulic or vibration stop on Molding cell 2 in 30 days. ${state.otherModulesOn ? 'It also links to FMEA line 30.2 and short-shot complaint PS-0412.' : 'Recommend opening a corrective action for root cause.'}`,
+      cites: state.otherModulesOn ? ['MO-219', 'MO-226', 'PS-0412'] : ['MO-219', 'MO-226']
+    });
+    notes.push({
+      text: 'Last hydraulic seal job (MO-219) took 110 min active repair and waited 60 min for parts. Check seal kit HS-42 stock when closing.',
+      cites: ['MO-219', 'EQ-MC2']
+    });
+  } else if (state.stage === 3) {
+    notes.push({
+      alert: !mo.holdCreated,
+      text: mo.holdCreated
+        ? 'Lot 2612-04 (140 covers) is held for Quality disposition. Returning Molding cell 2 to service now leaves a full audit trail for IATF 8.5.1.5.'
+        : 'Molding cell 2 was running MRC-3311 (lot 2612-04) when vibration started. Confirm first-part check and decide whether to hold suspect parts before closing.',
+      cites: ['MO-234', 'Step 30']
+    });
+    if (!mo.escalated8D) {
+      notes.push({
+        text: 'Three stops on EQ-MC2 in 30 days exceeds the plant repeat threshold. I suggest proposing an 8D and a periodic hydraulic overhaul — you decide.',
+        cites: ['MO-234', 'MO-226', 'MO-219']
+      });
+    }
+  } else if (state.stage === 4) {
+    notes.push({
+      text: `Breakdown hours are ${m.totalHrs} hrs this month (target <= ${state.targets.maxBreakdownHrs} hrs). ${m.partsPct}% of downtime was waiting for parts — mostly seal kit HS-42.`,
+      cites: ['Stops by machine', 'EQ-MC2']
+    });
+    if (m.overdueCount > 0) {
+      notes.push({
+        alert: true,
+        text: 'MO-228 (Molding cell 2 hydraulic filter) is 8 days overdue. Overdue PMs on critical equipment are the #1 minor finding in IATF 16949 clause 8.5.1.5 audits.',
+        cites: ['MO-228']
+      });
+    }
+  } else if (state.stage === 5) {
+    const top = m.badActors[0];
+    notes.push({
+      alert: true,
+      text: `Boardroom brief drafted from live records: ${top.name} is the #1 bad actor at $${top.totalFailureCost.toLocaleString()} total impact ($${top.maintCost.toLocaleString()} repairs + $${top.dtCost.toLocaleString()} downtime + $${top.copqCost.toLocaleString()} linked scrap & complaints).`,
+      cites: ['EQ-MC2', 'MO-234', 'NC-1180', 'PS-0412']
+    });
+    notes.push({
+      text: `Two actions raise QMS health fastest: (1) complete overdue MO-228 on Molding cell 2, and (2) stock 2 hydraulic seal kits to cut waiting-for-parts downtime (${m.partsPct}% of all stop hours).`,
+      cites: ['MO-228', 'EQ-MC2']
+    });
+  }
+
+  for (const cm of state.buddyCustomMsgs) {
+    notes.push(cm);
+  }
+
+  body.innerHTML = notes.map(n => `
+    <div class="buddy-note ${n.alert ? 'alert' : ''}">
+      <div>${n.text}</div>
+      ${n.cites && n.cites.length ? `<div class="buddy-src">Source: ${n.cites.map(c => `<button type="button" class="cite-btn" data-cite="${c}">${c}</button>`).join('')}</div>` : ''}
+    </div>
+  `).join('');
+
+  body.querySelectorAll('[data-cite]').forEach(btn => {
+    btn.addEventListener('click', () => inspectCitation(btn.dataset.cite));
+  });
+}
+
+function inspectCitation(ref) {
+  if (ref === 'EQ-MC2') {
+    openEquipmentDrilldown('EQ-MC2');
+  } else if (ref === 'MO-234') {
+    goToStage(state.mo234.step >= 2 ? 3 : 2);
+  } else if (ref === 'MO-228') {
+    openDialog('MO-228 — Change the hydraulic filter', `
+      <p><b>Machine:</b> Molding cell 2 (EQ-MC2) · <b>Kind:</b> Planned PM · <span class="tag late">Was due Dec 22</span></p>
+      <p class="hint">500-hour filter replacement linked to hydraulic pressure stability and FMEA line 30.2.</p>
+      <div class="banner due"><span>Completing this overdue PM immediately lifts PM compliance from 92% to 96% and raises QMS health.</span></div>
+    `, `
+      <button type="button" class="btn-sec" onclick="document.getElementById('qcDialog').close()">Close</button>
+      <button type="button" class="btn-pri" id="completeMo228Btn">Mark MO-228 completed</button>
+    `);
+    document.getElementById('completeMo228Btn').addEventListener('click', () => {
+      const w = state.workOrders.find(x => x.id === 'MO-228');
+      w.overdue = false; w.step = 3; w.due = 'Done Dec 30';
+      const eq = state.equipment.find(e => e.id === 'EQ-MC2');
+      eq.overdue = false; eq.lastCare = 'Dec 30'; eq.nextCare = 'Jan 29';
+      document.getElementById('qcDialog').close();
+      showToast('MO-228 completed. PM compliance and QMS health updated.');
+      render();
+    });
+  } else {
+    showToast(`Opened source reference ${ref} in plant records.`);
+  }
+}
+
+/* ==========================================================================
+   STAGE 1: Shop Floor Operator Phone (QR Scan -> Call Maintenance)
+   ========================================================================== */
+function renderStage1() {
+  const main = document.getElementById('mainView');
+  const symptoms = ['Excess vibration', 'Hydraulic leak', 'Short shot / vent alarm', 'Safety guard fault', 'Machine will not start'];
+
+  let phoneContent = '';
+  if (state.floorScreen === 'home') {
+    phoneContent = `
+      <div>
+        <h2 style="font-size:20px">Your shift</h2>
+        <p class="hint" style="font-size:14px">Maple Ridge · Shift A · Dec 30</p>
+      </div>
+      <div class="op-btn-grid">
+        <button type="button" class="op-big-btn primary" id="opCallMaintBtn">
+          ${ic('wrench', 30)}
+          <b>Call maintenance</b>
+          <small>Scan QR or pick machine</small>
+        </button>
+        <button type="button" class="op-big-btn" id="opScrapBtn">
+          ${ic('bin', 30)}
+          <b>Record scrap</b>
+          <small>Part, how many, why</small>
+        </button>
+        <button type="button" class="op-big-btn" id="opProblemBtn">
+          ${ic('alert', 30)}
+          <b>Something is wrong</b>
+          <small>Photo, what, how many</small>
+        </button>
+        <button type="button" class="op-big-btn" id="opGaugeBtn">
+          ${ic('gauge', 30)}
+          <b>Check a gauge</b>
+          <small>Scan its label</small>
+        </button>
+      </div>
+      <div class="card" style="padding:12px">
+        <div class="card-title" style="margin-bottom:6px">Quick test: machine QR sticker</div>
+        <p class="hint" style="font-size:13.5px;margin-bottom:10px">Signed-in operator scans the QR plate on Molding cell 2 (zero extra seat fee, full tenant security).</p>
+        <button type="button" class="btn-pri btn-wide" id="scanQrBtn">${ic('qr')} Scan QR on Molding cell 2</button>
+      </div>
+    `;
+  } else if (state.floorScreen === 'form') {
+    phoneContent = `
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <button type="button" class="btn-sec" id="opBackBtn" style="min-height:36px;padding:4px 10px">Back</button>
+        <span class="tag done">QR scanned · EQ-MC2</span>
+      </div>
+      <div>
+        <h2 style="font-size:19px">Call maintenance</h2>
+        <p class="hint" style="font-size:13.5px">Molding cell 2 · Step 30 Mold cover · Part MRC-3311</p>
+      </div>
+      <div>
+        <span class="fld-label">What is it doing? (1 tap)</span>
+        <div class="chip-grid" role="group" aria-label="Machine symptom">
+          ${symptoms.map(sym => `<button type="button" class="chip" data-sym="${sym}" aria-pressed="${state.floorSymptom === sym}">${sym}</button>`).join('')}
+        </div>
+      </div>
+      <div>
+        <span class="fld-label">Photo (optional, compressed for patchy Wi-Fi)</span>
+        <button type="button" class="photo-box ${state.floorPhoto ? 'taken' : ''}" id="opPhotoBtn">
+          ${state.floorPhoto
+            ? `${PHOTO_FAULT_SVG}<span style="font-size:13px;font-weight:600;color:var(--done)">Photo attached · 180 KB (tap to retake)</span>`
+            : `${ic('cam', 26)}<b>Tap to take a photo</b><span class="hint" style="font-size:13px">Saved locally first if signal drops</span>`}
+        </button>
+      </div>
+      <div>
+        <label class="fld-label" for="opNoteInput">Short note (optional)</label>
+        <input id="opNoteInput" class="fld-input" value="${state.floorNote}" style="min-height:46px;font-size:15.5px">
+      </div>
+      <button type="button" class="btn-pri btn-wide" id="opSendBtn">Send to maintenance</button>
+    `;
+  } else {
+    phoneContent = `
+      <div class="banner done" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <b style="font-size:17px">Sent to maintenance · MO-234</b>
+        <span>Molding cell 2 · ${state.floorSymptom}. Downtime clock started at 8:14 AM. Ana Duarte was notified.</span>
+      </div>
+      <div class="card">
+        <div class="card-title">Captured with zero re-typing</div>
+        <dl class="meta" style="margin-bottom:0;padding-bottom:0;border:0">
+          <div><dt>Equipment ID</dt><dd>EQ-MC2 (Molding cell 2)</dd></div>
+          <div><dt>Process & part</dt><dd>30 Mold cover · MRC-3311</dd></div>
+          <div><dt>Symptom tag</dt><dd>${state.floorSymptom}</dd></div>
+          <div><dt>Photo</dt><dd>${state.floorPhoto ? 'Attached' : 'None'}</dd></div>
+        </dl>
+      </div>
+      <button type="button" class="btn-pri btn-wide" id="goStage2Btn">Open MO-234 as technician ${ic('arrow')}</button>
+      <button type="button" class="btn-sec" style="width:100%" id="opAnotherBtn">Back to operator home</button>
+    `;
+  }
+
+  main.innerHTML = `
+    <div class="ph">
+      <div>
+        <h1>Stage 1: Shop-floor capture (Operator phone)</h1>
+        <p class="sub-line">Structured 2-tap floor input starts the downtime clock and attaches the canonical Equipment ID automatically.</p>
+      </div>
+    </div>
+    <div class="phone-stage">
+      <div class="phone-frame" aria-label="Operator phone preview">
+        <div class="phone-top">
+          <svg class="logo logo-nav" viewBox="6 2 52 60" aria-hidden="true" style="width:22px;height:24px"><path class="lk" d="M8.52 15.56L32 2L55.48 15.56L45.98 21.04L32 12.97L18.02 21.04zM57.98 19.89L57.98 47L34.5 60.56L34.5 49.59L48.48 41.52L48.48 25.37zM29.5 60.56L6.02 47L6.02 19.89L15.52 25.37L15.52 41.52L29.5 49.59z"/><path class="lg" d="M32 19.5L42.83 25.75L42.83 38.25L32 44.5L21.17 38.25L21.17 25.75z"/></svg>
+          <span class="phone-plant">Maple Ridge</span>
+          <span style="margin-left:auto;font-size:13px;color:var(--menu-quiet-text)">Riley O.</span>
+        </div>
+        <div class="phone-body">${phoneContent}</div>
+        <div class="phone-bot">
+          <button type="button" class="phone-bot-btn on">${ic('home', 21)}<span>Home</span></button>
+          <button type="button" class="phone-bot-btn" id="phoneActBtn">${ic('list', 21)}<span>Actions</span></button>
+          <button type="button" class="phone-bot-btn" id="phoneBudBtn">${ic('bulb', 21)}<span>Buddy</span></button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="card-title">Why this drives boardroom intelligence</div>
+          <div class="row-item"><div class="ri">${ic('qr')}</div><div class="rt"><b>Canonical Equipment ID (EQ-MC2)</b><small>QR deep-link binds the request to the same machine record used by FMEA, Scrap, Calibration, and 8D.</small></div></div>
+          <div class="row-item"><div class="ri">${ic('check')}</div><div class="rt"><b>Structured symptom tags, not free-text essays</b><small>One-tap symptoms power automatic repeat-failure detection and downtime Pareto charts without manual coding.</small></div></div>
+          <div class="row-item"><div class="ri">${ic('shield')}</div><div class="rt"><b>Authenticated operator, zero extra seat fee</b><small>Respects strict plant tenancy boundaries while flat per-plant pricing lets every operator report freely.</small></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Try the flow</div>
+          <p class="hint" style="margin-bottom:10px">1. Tap <b>Scan QR on Molding cell 2</b> on the phone.<br>2. Pick a symptom, snap the photo, and tap <b>Send to maintenance</b>.<br>3. Watch <b>MO-234</b> flow straight into the technician, Quality gate, Dashboard, and Boardroom views.</p>
+          ${state.mo234Created
+            ? `<button type="button" class="btn-pri" id="jump2Btn">Continue to Stage 2: Tech work order ${ic('arrow')}</button>`
+            : `<button type="button" class="btn-sec" id="quickSimBtn">Quick-fill QR report now</button>`}
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Wire phone events
+  const scanHandler = () => { state.floorScreen = 'form'; render(); };
+  document.getElementById('opCallMaintBtn')?.addEventListener('click', scanHandler);
+  document.getElementById('scanQrBtn')?.addEventListener('click', scanHandler);
+  document.getElementById('quickSimBtn')?.addEventListener('click', () => {
+    state.floorScreen = 'form';
+    state.floorPhoto = true;
+    render();
+    showToast('QR scanned and fault photo attached. Tap Send to maintenance.');
+  });
+  document.getElementById('opBackBtn')?.addEventListener('click', () => { state.floorScreen = 'home'; render(); });
+  document.getElementById('opAnotherBtn')?.addEventListener('click', () => { state.floorScreen = 'home'; render(); });
+  document.getElementById('opPhotoBtn')?.addEventListener('click', () => {
+    state.floorPhoto = !state.floorPhoto;
+    render();
+  });
+  document.getElementById('opNoteInput')?.addEventListener('input', e => { state.floorNote = e.target.value; });
+  main.querySelectorAll('[data-sym]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.floorSymptom = btn.dataset.sym;
+      state.mo234.what = `${btn.dataset.sym} on Molding cell 2`;
+      render();
+    });
+  });
+  document.getElementById('opSendBtn')?.addEventListener('click', () => {
+    state.mo234Created = true;
+    state.mo234.what = `${state.floorSymptom} on clamp close`;
+    state.mo234.note = state.floorNote;
+    state.floorScreen = 'sent';
+    showToast('MO-234 created and downtime clock started.');
+    render();
+  });
+  document.getElementById('goStage2Btn')?.addEventListener('click', () => goToStage(2));
+  document.getElementById('jump2Btn')?.addEventListener('click', () => goToStage(2));
+  document.getElementById('opScrapBtn')?.addEventListener('click', () => showToast('Scrap button belongs to the Scrap and rework module.'));
+  document.getElementById('opProblemBtn')?.addEventListener('click', () => showToast('Problem button belongs to Problem solving.'));
+  document.getElementById('opGaugeBtn')?.addEventListener('click', () => showToast('Gauge scan belongs to Calibration.'));
+}
+
+/* ==========================================================================
+   STAGE 2 & STAGE 3: Work Order MO-234 (Tech Execution -> Quality Checked)
+   ========================================================================== */
+function renderWorkOrder(isQualityGate) {
+  const main = document.getElementById('mainView');
+  const mo = state.mo234;
+  const steps = ['Planned', 'Started', 'Done', 'Checked'];
+  const allChecksDone = mo.checklist.every(c => c.done);
+  const totalDt = mo.downtime.repair + mo.downtime.parts + mo.downtime.tech;
+
+  const connectedCards = renderConnectedCards(mo);
+
+  main.innerHTML = `
+    <div class="ph">
+      <div>
+        <div class="crumb">
+          <button type="button" id="backToMaintBtn">Maintenance</button>
+          <span>/ Work orders / ${mo.id}</span>
+        </div>
+        <h1>${mo.id} · ${mo.what}</h1>
+        <p class="sub-line">${isQualityGate
+          ? 'Stage 3: Quality return-to-service gate (Checked). Separate wrench work from safe-to-run and product impact.'
+          : 'Stage 2: Technician work order execution. Two-tap downtime split, checklist evidence, and parts cost feed upward automatically.'}</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${!isQualityGate && mo.step >= 2
+          ? `<button type="button" class="btn-pri" id="proceedGateBtn">Hand off to Quality Checked gate ${ic('arrow')}</button>`
+          : ''}
+        ${isQualityGate && mo.step === 3
+          ? `<button type="button" class="btn-pri" id="proceedDashBtn">View live Maintenance Dashboard ${ic('arrow')}</button>`
+          : ''}
+      </div>
+    </div>
+
+    <ol class="steps" aria-label="Work order progress">
+      ${steps.map((label, idx) => {
+        const cls = mo.step === 3 && idx === 3 ? 'ok' : idx < mo.step ? 'dn' : idx === mo.step ? 'cu' : '';
+        return `<li class="${cls}">${label}</li>`;
+      }).join('')}
+    </ol>
+
+    <div class="banner ${mo.step === 3 ? 'done' : 'due'}">
+      <div>
+        <b>Repeat-failure signal:</b> 3rd hydraulic or vibration stop on <b>Molding cell 2 (EQ-MC2)</b> in 30 days (MO-219, MO-226, MO-234).
+      </div>
+      <span class="tag ${mo.escalated8D ? 'done' : 'late'}">${mo.escalated8D ? '8D / action proposed' : 'Above threshold (3/30d)'}</span>
+    </div>
+
+    <div class="rec-grid">
+      <!-- Left Column: Core Record + Active Role Form -->
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <dl class="meta">
+            <div><dt>Machine or tool</dt><dd><button type="button" class="link-num" style="border:0;background:none;padding:0" id="openEqLink">Molding cell 2 (EQ-MC2)</button></dd></div>
+            <div><dt>Kind</dt><dd><span class="tag late">Breakdown</span></dd></div>
+            <div><dt>Reported by</dt><dd>${mo.reportedBy} (QR · 8:14 AM)</dd></div>
+            <div><dt>Assigned to</dt><dd>${mo.who}</dd></div>
+            <div><dt>Process & part</dt><dd>${mo.processStep}</dd></div>
+            <div><dt>Total downtime</dt><dd><b>${totalDt} min</b> (${(totalDt / 60).toFixed(1)} hrs)</dd></div>
+          </dl>
+          <div style="display:grid;gap:10px">
+            <div>
+              <div class="fld-label">Floor report</div>
+              <p>${mo.note || state.floorNote}</p>
+            </div>
+            ${state.floorPhoto ? `<div><div class="fld-label">Floor photo (attached by operator)</div>${PHOTO_FAULT_SVG}</div>` : ''}
+          </div>
+        </div>
+
+        ${!isQualityGate ? renderTechExecutionCard(mo, allChecksDone) : renderQualityGateCard(mo)}
+      </div>
+
+      <!-- Right Column: Connected to this (or Stand-in forms when other modules are Off) -->
+      <div class="con-list">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3 style="font-size:15px">Connected to this</h3>
+          <span class="tag">${state.otherModulesOn ? 'Modules on' : 'Standalone stand-ins'}</span>
+        </div>
+        ${connectedCards}
+      </div>
+    </div>
+  `;
+
+  document.getElementById('backToMaintBtn')?.addEventListener('click', () => goToStage(4, { maintTab: 'workorders' }));
+  document.getElementById('openEqLink')?.addEventListener('click', () => openEquipmentDrilldown('EQ-MC2'));
+  document.getElementById('proceedGateBtn')?.addEventListener('click', () => goToStage(3));
+  document.getElementById('proceedDashBtn')?.addEventListener('click', () => goToStage(4, { maintTab: 'dashboard' }));
+
+  // Wire Technician controls (Stage 2)
+  if (!isQualityGate) {
+    document.getElementById('startWoBtn')?.addEventListener('click', () => {
+      mo.step = 1;
+      showToast('MO-234 started. Technician timer active.');
+      render();
+    });
+    main.querySelectorAll('[data-dt]').forEach(inp => {
+      inp.addEventListener('input', e => {
+        mo.downtime[inp.dataset.dt] = Math.max(0, Number(e.target.value) || 0);
+        render();
+      });
+    });
+    main.querySelectorAll('[data-chk]').forEach(chk => {
+      chk.addEventListener('change', e => {
+        mo.checklist[Number(chk.dataset.chk)].done = e.target.checked;
+        render();
+      });
+    });
+    document.getElementById('tickAllBtn')?.addEventListener('click', () => {
+      mo.checklist.forEach(c => c.done = true);
+      mo.donePhoto = true;
+      if (mo.step === 0) mo.step = 1;
+      render();
+      showToast('Checklist ticked and repair photo attached.');
+    });
+    document.getElementById('donePhotoBtn')?.addEventListener('click', () => {
+      mo.donePhoto = !mo.donePhoto;
+      render();
+    });
+    document.getElementById('partCostInput')?.addEventListener('input', e => {
+      mo.partCost = Math.max(0, Number(e.target.value) || 0);
+    });
+    document.getElementById('markDoneBtn')?.addEventListener('click', () => {
+      mo.step = 2;
+      mo.donePhoto = true;
+      showToast('Repair marked Done. Handed to Quality for Checked return-to-service gate.');
+      render();
+    });
+  } else {
+    // Wire Quality Checked gate controls (Stage 3)
+    document.getElementById('safeChk')?.addEventListener('change', e => { mo.safeVerified = e.target.checked; render(); });
+    document.getElementById('firstPartChk')?.addEventListener('change', e => { mo.firstPartOk = e.target.checked; render(); });
+    main.querySelectorAll('[data-aff]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        mo.affectedParts = btn.dataset.aff;
+        if (mo.affectedParts === 'yes') mo.holdCreated = true;
+        else mo.holdCreated = false;
+        render();
+      });
+    });
+    document.getElementById('escalate8dBtn')?.addEventListener('click', () => {
+      mo.escalated8D = !mo.escalated8D;
+      showToast(mo.escalated8D ? (state.otherModulesOn ? 'Proposed 8D PS-0415 linked to MO-234 and EQ-MC2.' : 'Shared corrective action created.') : 'Escalation removed.');
+      render();
+    });
+    document.getElementById('schedOverhaulBtn')?.addEventListener('click', () => {
+      mo.overhaulScheduled = !mo.overhaulScheduled;
+      showToast(mo.overhaulScheduled ? 'Periodic hydraulic overhaul scheduled (IATF 8.5.1.5 evidence recorded).' : 'Overhaul unscheduled.');
+      render();
+    });
+    document.getElementById('approveCheckedBtn')?.addEventListener('click', () => {
+      mo.safeVerified = true;
+      mo.firstPartOk = true;
+      if (mo.affectedParts === 'yes') mo.holdCreated = true;
+      mo.step = 3;
+      showToast('MO-234 Checked & returned to service. Dashboard and Boardroom QMS health updated.');
+      render();
+    });
+  }
+
+  // Wire Stand-in buttons when other modules are off
+  main.querySelectorAll('[data-standin]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.standin;
+      mo.standinSaved[k] = true;
+      if (k === 'problem') mo.escalated8D = true;
+      if (k === 'scrap') mo.holdCreated = true;
+      showToast('Saved on work order MO-234 (standalone mode).');
+      render();
+    });
+  });
+}
+
+function renderTechExecutionCard(mo, allChecksDone) {
+  return `
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card-title">
+        <span>Technician work — Ana Duarte</span>
+        ${mo.step === 0
+          ? `<button type="button" class="btn-pri" id="startWoBtn">Start work</button>`
+          : `<span class="tag ${mo.step >= 2 ? 'done' : 'due'}">${mo.step >= 2 ? 'Repair done' : 'In progress'}</span>`}
+      </div>
+
+      <div>
+        <div class="fld-label">Downtime split (minutes) — feeds Boardroom bottleneck chart</div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+          <div>
+            <label class="hint" style="font-size:12.5px" for="dtRepair">Active repair</label>
+            <input id="dtRepair" type="number" min="0" step="5" class="fld-input" data-dt="repair" value="${mo.downtime.repair}">
+          </div>
+          <div>
+            <label class="hint" style="font-size:12.5px" for="dtParts">Waiting for parts</label>
+            <input id="dtParts" type="number" min="0" step="5" class="fld-input" data-dt="parts" value="${mo.downtime.parts}">
+          </div>
+          <div>
+            <label class="hint" style="font-size:12.5px" for="dtTech">Waiting for tech</label>
+            <input id="dtTech" type="number" min="0" step="5" class="fld-input" data-dt="tech" value="${mo.downtime.tech}">
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <span class="fld-label" style="margin:0">Completion checklist (IATF 8.5.1.5 proof)</span>
+          <button type="button" class="btn-sec" id="tickAllBtn" style="min-height:30px;padding:3px 9px;font-size:13px">Complete checklist & photo</button>
+        </div>
+        <div style="display:grid;gap:6px">
+          ${mo.checklist.map((c, i) => `
+            <label class="check-row ${c.done ? 'checked' : ''}">
+              <input type="checkbox" data-chk="${i}" ${c.done ? 'checked' : ''}>
+              <span>${c.text}</span>
+            </label>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="two">
+        <div>
+          <label class="fld-label" for="partUsed">Part used (no full inventory required in v1)</label>
+          <input id="partUsed" class="fld-input" value="${mo.partUsed}">
+        </div>
+        <div>
+          <label class="fld-label" for="partCostInput">Part cost (US$)</label>
+          <input id="partCostInput" type="number" min="0" class="fld-input" value="${mo.partCost}">
+        </div>
+      </div>
+
+      <div>
+        <span class="fld-label">Completion photo</span>
+        <button type="button" class="photo-box ${mo.donePhoto ? 'taken' : ''}" id="donePhotoBtn" style="min-height:92px">
+          ${mo.donePhoto
+            ? `${PHOTO_DONE_SVG}<span style="font-size:13px;font-weight:600;color:var(--done)">After-repair photo saved</span>`
+            : `${ic('cam', 22)}<span>Tap to attach completion photo</span>`}
+        </button>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:4px;border-top:1px solid var(--fine-line)">
+        <span class="hint">${allChecksDone ? 'Checklist complete. Ready to hand off to Quality.' : 'Tick all checklist items or click Complete checklist above.'}</span>
+        <button type="button" class="btn-pri" id="markDoneBtn" ${!allChecksDone ? 'disabled' : ''}>Mark repair done (hand to Quality)</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderQualityGateCard(mo) {
+  return `
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card-title">
+        <span>Quality return-to-service gate (Checked) — Luca Brandt</span>
+        <span class="tag ${mo.step === 3 ? 'done' : 'due'}">${mo.step === 3 ? 'Approved to run' : 'Waiting for sign-off'}</span>
+      </div>
+      <p class="hint">Separates technician repair completion (<b>Done</b>) from safe-to-operate and product-quality release (<b>Checked</b>).</p>
+
+      <div style="display:grid;gap:8px">
+        <label class="check-row ${mo.safeVerified ? 'checked' : ''}">
+          <input type="checkbox" id="safeChk" ${mo.safeVerified ? 'checked' : ''}>
+          <span><b>Equipment safe to operate</b> — guards closed, relief pressure within spec, no hydraulic weep.</span>
+        </label>
+        <label class="check-row ${mo.firstPartOk ? 'checked' : ''}">
+          <input type="checkbox" id="firstPartChk" ${mo.firstPartOk ? 'checked' : ''}>
+          <span><b>First-part quality check passed</b> — 5 dryer covers (MRC-3311) checked on cavity 3 clips and edge.</span>
+        </label>
+      </div>
+
+      <div style="padding:12px;border-radius:10px;background:var(--page);border:1px solid var(--line)">
+        <div class="fld-label" style="color:var(--text)">Could parts produced before this breakdown be affected?</div>
+        <div class="chip-grid" style="margin-top:6px">
+          <button type="button" class="chip" data-aff="yes" aria-pressed="${mo.affectedParts === 'yes'}">Yes — hold lot 2612-04 (140 covers, ~$2,800)</button>
+          <button type="button" class="chip" data-aff="no" aria-pressed="${mo.affectedParts === 'no'}">No — caught before production run</button>
+        </div>
+        ${mo.affectedParts === 'yes' ? `<p class="hint" style="margin-top:8px;font-size:13.5px">${state.otherModulesOn ? 'Creates linked Scrap & rework hold <b>NC-1182</b> and adds $2,800 COPQ to Molding cell 2 in the Boardroom Bad-Actor view.' : 'Creates a shared plant hold Action on lot 2612-04 (Scrap module is off).'}</p>` : ''}
+      </div>
+
+      <div style="padding:12px;border-radius:10px;background:var(--due-soon-ground);border:1px solid var(--due-soon)">
+        <div style="font-weight:600;margin-bottom:6px">Repeat-failure escalation (3 stops in 30 days on EQ-MC2)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn-sec" id="escalate8dBtn" style="${mo.escalated8D ? 'background:var(--done-ground);border-color:var(--done);color:var(--done)' : ''}">
+            ${mo.escalated8D ? '✓ 8D PS-0415 proposed' : (state.otherModulesOn ? 'Propose 8D in Problem solving' : 'Create corrective Action')}
+          </button>
+          <button type="button" class="btn-sec" id="schedOverhaulBtn" style="${mo.overhaulScheduled ? 'background:var(--done-ground);border-color:var(--done);color:var(--done)' : ''}">
+            ${mo.overhaulScheduled ? '✓ Hydraulic overhaul scheduled (Jan 12)' : 'Schedule periodic hydraulic overhaul'}
+          </button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--fine-line)">
+        <span class="hint">Approval logs name, timestamp, checklist, and photos for IATF 8.5.1.5.</span>
+        <button type="button" class="btn-pri" id="approveCheckedBtn">Approve Checked & return to service</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderConnectedCards(mo) {
+  if (state.otherModulesOn) {
+    return `
+      <div class="con-card live">
+        <span class="mod-link">${ic('bulb', 14)} Problem solving</span>
+        <b>${mo.escalated8D ? 'Escalated to 8D PS-0415 (proposed)' : 'Linked to PS-0412 (short shot)'}</b>
+        <span class="desc">${mo.escalated8D ? 'Repeat hydraulic stop on EQ-MC2 sent to Luca Brandt for root cause.' : 'Molding cell 2 cavity 3 vent issue shares this equipment record.'}</span>
+      </div>
+      <div class="con-card live">
+        <span class="mod-link">${ic('shield', 14)} Process risk and control</span>
+        <b>Prevents FMEA line 30.2, short shot</b>
+        <span class="desc">Criticality High. Two missed cleanings or repeat stops flag step 30 for review.</span>
+      </div>
+      <div class="con-card live">
+        <span class="mod-link">${ic('bin', 14)} Scrap and rework</span>
+        <b>${mo.holdCreated ? 'NC-1182 hold active · 140 covers ($2,800)' : 'NC-1180 · 140 covers scrapped ($8,100)'}</b>
+        <span class="desc">Scrap cost rolls directly into EQ-MC2 Total Cost of Failure in the Boardroom view.</span>
+      </div>
+      <div class="con-card live">
+        <span class="mod-link">${ic('gauge', 14)} Calibration</span>
+        <b>Height gauge HG-14 is in date</b>
+        <span class="desc">Calibrated until Mar 14. First-part checks on EQ-MC2 are valid.</span>
+      </div>
+    `;
+  }
+  // Standalone mode: exact Qualicentra approved dashed stand-in forms
+  return `
+    <div class="con-card standin ${mo.standinSaved.problem ? 'saved' : ''}">
+      <b>Why is this work needed?</b>
+      <span class="desc">Stand-in form (Problem solving is off)</span>
+      ${mo.standinSaved.problem
+        ? `<p style="margin-top:6px;font-size:14px"><b>Saved on MO-234:</b> Repeat hydraulic leak causing clamp vibration.</p>`
+        : `<input class="fld-input" style="margin:8px 0" value="Repeat hydraulic leak causing clamp vibration" aria-label="Reason">
+           <button type="button" class="btn-sec" data-standin="problem">Save</button>`}
+    </div>
+    <div class="con-card standin ${mo.standinSaved.risk ? 'saved' : ''}">
+      <b>What goes wrong if this is late?</b>
+      <span class="desc">Stand-in form (Process risk and control is off)</span>
+      ${mo.standinSaved.risk
+        ? `<p style="margin-top:6px;font-size:14px"><b>Saved on MO-234:</b> Short shots on cavity 3, dryer cover MRC-3311.</p>`
+        : `<input class="fld-input" style="margin:8px 0" value="Short shots on cavity 3" aria-label="What goes wrong">
+           <button type="button" class="btn-sec" data-standin="risk">Save</button>`}
+    </div>
+    <div class="con-card standin ${mo.standinSaved.scrap ? 'saved' : ''}">
+      <b>Parts to hold before restart?</b>
+      <span class="desc">Stand-in form (Scrap and rework is off)</span>
+      ${mo.standinSaved.scrap
+        ? `<p style="margin-top:6px;font-size:14px"><b>Action created:</b> Hold lot 2612-04 (140 covers) for inspection.</p>`
+        : `<input class="fld-input" style="margin:8px 0" value="Lot 2612-04, 140 covers" aria-label="Affected lots">
+           <button type="button" class="btn-sec" data-standin="scrap">Make it an action</button>`}
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   STAGE 4: Maintenance Module (Approved Layout: 5 Tabs)
+   ========================================================================== */
+function renderStage4() {
+  const main = document.getElementById('mainView');
+  const m = getMetrics();
+  const tabs = [
+    { id: 'dashboard', label: 'Dashboard', icon: 'gauge' },
+    { id: 'workorders', label: 'Work orders', icon: 'wrench' },
+    { id: 'equipment', label: 'Machines and tools', icon: 'doc' },
+    { id: 'reports', label: 'Reports', icon: 'chart' },
+    { id: 'setup', label: 'Set up', icon: 'cog' }
+  ];
+
+  let tabBody = '';
+  if (state.maintTab === 'dashboard') {
+    const months = [
+      ['Jul', 21], ['Aug', 19], ['Sep', 16], ['Oct', 17], ['Nov', 13], ['Dec', m.totalHrs]
+    ];
+    const maxVal = Math.max(...months.map(x => x[1]), 22);
+    tabBody = `
+      <div class="kpis">
+        <button type="button" class="kpi clickable" id="kpiPmBtn">
+          <span class="kl">Planned work done on time</span>
+          <b class="kv ${m.pmPct >= state.targets.pmCompliance ? 'good' : ''}">${m.pmPct}%</b>
+          <span class="kn">${m.pmOnTime} of ${m.pmDue} due · last 90 days (target ${state.targets.pmCompliance}%)</span>
+        </button>
+        <button type="button" class="kpi clickable" id="kpiOverdueBtn">
+          <span class="kl">Overdue</span>
+          <b class="kv ${m.overdueCount > 0 ? 'warn' : 'good'}">${m.overdueCount}</b>
+          <span class="kn">work orders · escalates to Actions</span>
+        </button>
+        <button type="button" class="kpi clickable" id="kpiHrsBtn">
+          <span class="kl">Hours stopped this month</span>
+          <b class="kv ${m.totalHrs > state.targets.maxBreakdownHrs ? 'warn' : ''}">${m.totalHrs}</b>
+          <span class="kn">by breakdowns (target <= ${state.targets.maxBreakdownHrs} hrs)</span>
+        </button>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-title">
+            <span>Hours stopped by breakdowns</span>
+            <span class="tag">Live from floor WOs</span>
+          </div>
+          <div class="bars" role="img" aria-label="Hours stopped by breakdowns over six months">
+            ${months.map(([moLbl, val], idx) => `
+              <div class="bar-col">
+                <span class="bar-val">${val}</span>
+                <div class="bar-fill ${idx === 5 && val > state.targets.maxBreakdownHrs ? 'highlight' : ''}" style="height:${Math.max(12, Math.round((val / maxVal) * 96))}px"></div>
+                <span class="bar-lbl">${moLbl}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--fine-line)">
+            <div style="font-size:13.5px;font-weight:600">Where downtime goes (2-tap floor split)</div>
+            <div class="split-bar">
+              <div class="split-seg" style="width:${m.repairPct}%;background:var(--chart)" title="Active repair ${m.repairPct}%"></div>
+              <div class="split-seg" style="width:${m.partsPct}%;background:#c97a00" title="Waiting for parts ${m.partsPct}%"></div>
+              <div class="split-seg" style="width:${m.techPct}%;background:#7c879c" title="Waiting for technician ${m.techPct}%"></div>
+            </div>
+            <div class="split-legend">
+              <span><i class="swatch" style="background:var(--chart)"></i> Active repair ${m.repairPct}% (${(m.repairMins / 60).toFixed(1)}h)</span>
+              <span><i class="swatch" style="background:#c97a00"></i> Waiting parts ${m.partsPct}% (${(m.partsMins / 60).toFixed(1)}h)</span>
+              <span><i class="swatch" style="background:#7c879c"></i> Waiting tech ${m.techPct}% (${(m.techMins / 60).toFixed(1)}h)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Needs attention</div>
+          ${m.overdueCount > 0 ? `
+            <button type="button" class="row-item clickable" id="attMo228">
+              <div class="ri">${ic('wrench')}</div>
+              <div class="rt"><b>Molding cell 2 is overdue for its hydraulic filter</b><small>MO-228 · High-criticality press · Click to complete</small></div>
+              <span class="rd late">Was due Dec 22</span>
+            </button>
+          ` : `
+            <div class="row-item">
+              <div class="ri" style="background:var(--done-ground);color:var(--done)">${ic('check')}</div>
+              <div class="rt"><b>All planned PMs up to date</b><small>MO-228 completed on Dec 30</small></div>
+              <span class="tag done">On plan</span>
+            </div>
+          `}
+          <button type="button" class="row-item clickable" id="attMo234">
+            <div class="ri">${ic('alert')}</div>
+            <div class="rt"><b>MO-234 · ${state.mo234.what}</b><small>Molding cell 2 · 3rd stop in 30 days · Step: ${['Planned','Started','Done','Checked'][state.mo234.step]}</small></div>
+            <span class="tag ${state.mo234.step === 3 ? 'done' : 'due'}">${['Planned','Started','Done','Checked'][state.mo234.step]}</span>
+          </button>
+          <button type="button" class="row-item clickable" id="attBoardroom">
+            <div class="ri">${ic('chart')}</div>
+            <div class="rt"><b>See Boardroom impact (QMS health & Bad actors)</b><small>Molding cell 2 ranks #1 at $${m.badActors[0].totalFailureCost.toLocaleString()} total failure cost</small></div>
+            <span class="rd" style="color:var(--link);font-weight:600">Open →</span>
+          </button>
+        </div>
+      </div>
+    `;
+  } else if (state.maintTab === 'workorders') {
+    const wos = getAllWorkOrders();
+    const stepNames = ['Planned', 'Started', 'Done', 'Checked'];
+    tabBody = `
+      <div class="card">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Work orders table">
+          <table class="qc-table">
+            <thead><tr><th>Number</th><th>What</th><th>Machine or tool</th><th>Kind</th><th>Step</th><th>Due</th></tr></thead>
+            <tbody>
+              ${wos.map(w => `
+                <tr class="clickable" data-wo="${w.id}">
+                  <td data-label="Number"><span class="link-num">${w.id}</span></td>
+                  <td data-label="What">${w.what}</td>
+                  <td data-label="Machine or tool">${w.machine}</td>
+                  <td data-label="Kind"><span class="tag ${w.kind === 'Breakdown' ? 'late' : ''}">${w.kind}</span></td>
+                  <td data-label="Step"><span class="tag ${w.step === 3 ? 'done' : w.step > 0 ? 'due' : ''}">${stepNames[w.step]}</span></td>
+                  <td data-label="Due"><span class="${w.overdue ? 'rd late' : ''}">${w.due}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="hint">Click MO-234 to edit technician/quality steps, or MO-228 to clear the overdue PM.</p>
+    `;
+  } else if (state.maintTab === 'equipment') {
+    tabBody = `
+      <div class="banner">
+        <span><b>One shared equipment register:</b> every machine and tool here is referenced by Maintenance, Calibration, FMEA, and Scrap — entered once, owned by Engineering.</span>
+        <button type="button" class="btn-sec" id="importExcelBtn">Dry-run Excel import</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Machines and tools register">
+          <table class="qc-table">
+            <thead><tr><th>Machine or tool</th><th>Criticality</th><th>Last care</th><th>Next</th><th>IATF 8.5.1.5 notes</th><th>Links</th></tr></thead>
+            <tbody>
+              ${m.badActors.map(eq => `
+                <tr class="clickable" data-eq="${eq.id}">
+                  <td data-label="Machine or tool"><span class="link-num">${eq.name}</span><div class="hint" style="font-size:12.5px">${eq.id} · ${eq.type}</div></td>
+                  <td data-label="Criticality"><span class="tag ${eq.criticality === 'High' ? 'late' : 'due'}">${eq.criticality}</span></td>
+                  <td data-label="Last care">${eq.lastCare}</td>
+                  <td data-label="Next"><span class="${eq.overdue ? 'rd late' : ''}">${eq.nextCare}</span></td>
+                  <td data-label="IATF 8.5.1.5 notes" style="font-size:13.5px">${eq.predictive}<div class="hint" style="font-size:12.5px">${eq.preservation}</div></td>
+                  <td data-label="Links" style="font-size:13px;color:var(--link)">${eq.linkedRecords.length} records</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } else if (state.maintTab === 'reports') {
+    tabBody = `
+      <div class="card">
+        <div class="card-title">Approved maintenance reports (every number traces to source records)</div>
+        <button type="button" class="row-item clickable" id="rep1Btn">
+          <div class="ri">${ic('doc')}</div>
+          <div class="rt"><b>Work done and open (IATF 8.5.1.5 audit pack)</b><small>Print, PDF or Excel · Includes checklists, photos, sign-offs, and periodic overhauls</small></div>
+          <span class="btn-sec">Preview pack</span>
+        </button>
+        <button type="button" class="row-item clickable" id="rep2Btn">
+          <div class="ri">${ic('chart')}</div>
+          <div class="rt"><b>Stops and total failure cost by machine</b><small>Print, PDF or Excel · Downtime + repair cost + linked scrap & 8D cost</small></div>
+          <span class="btn-sec">Open in Boardroom</span>
+        </button>
+        <button type="button" class="row-item clickable" id="rep3Btn">
+          <div class="ri">${ic('doc')}</div>
+          <div class="rt"><b>Care plan for the year</b><small>Print, PDF or Excel · Calendar PMs, periodic overhauls, and critical spares list</small></div>
+          <span class="btn-sec">Export CSV</span>
+        </button>
+      </div>
+    `;
+  } else {
+    tabBody = `
+      <div class="two">
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="card-title">Documented maintenance objectives (IATF 8.5.1.5)</div>
+          <p class="hint">Missed targets automatically flag in QMS health and prompt an action plan.</p>
+          <div>
+            <label class="fld-label" for="tPm">PM compliance target (%)</label>
+            <input id="tPm" type="number" class="fld-input" value="${state.targets.pmCompliance}">
+          </div>
+          <div>
+            <label class="fld-label" for="tHrs">Max unplanned breakdown hours / month</label>
+            <input id="tHrs" type="number" class="fld-input" value="${state.targets.maxBreakdownHrs}">
+          </div>
+          <div>
+            <label class="fld-label" for="tRep">Repeat-failure escalation trigger (stops in 30 days)</label>
+            <input id="tRep" type="number" class="fld-input" value="${state.targets.repeatThreshold}">
+          </div>
+          <button type="button" class="btn-pri" id="saveTargetsBtn" style="align-self:start">Save objectives</button>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="card-title">Already have a working CMMS?</div>
+          <p class="hint">Per Qualicentra's scaling plan, plants with an incumbent CMMS (MaintainX, Limble, Fiix, SAP PM) don't have to replace it. Import monthly CSV evidence mapped to canonical Equipment IDs so Boardroom QMS health stays live.</p>
+          <label class="check-row ${state.cmmsBridgeOn ? 'checked' : ''}">
+            <input type="checkbox" id="cmmsBridgeChk" ${state.cmmsBridgeOn ? 'checked' : ''}>
+            <span><b>Enable external CMMS CSV evidence bridge</b> (nightly or monthly upload)</span>
+          </label>
+          <button type="button" class="btn-sec" id="importExcelBtn2" style="align-self:start">Test dry-run asset & PM import</button>
+        </div>
+      </div>
+    `;
+  }
+
+  main.innerHTML = `
+    <div class="ph">
+      <div>
+        <h1>Maintenance</h1>
+        <p class="sub-line">Planned care and repairs for every machine and tool, for a plant without a system for it.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-sec" id="newWoBtn">New work order</button>
+        <button type="button" class="btn-pri" id="goBoardroomBtn">Stage 5: Boardroom view ${ic('arrow')}</button>
+      </div>
+    </div>
+
+    <div class="tablist" role="tablist" aria-label="Maintenance pages">
+      ${tabs.map(t => `
+        <button type="button" role="tab" class="tab-btn" data-tab="${t.id}" aria-selected="${state.maintTab === t.id}">
+          ${ic(t.icon, 16)} <span>${t.label}</span>
+        </button>
+      `).join('')}
+    </div>
+
+    ${tabBody}
+  `;
+
+  // Tab switching + keyboard arrow navigation
+  const tabBtns = [...main.querySelectorAll('[role="tab"]')];
+  tabBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', () => { state.maintTab = btn.dataset.tab; render(); });
+    btn.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const next = tabBtns[(idx + (e.key === 'ArrowRight' ? 1 : -1) + tabBtns.length) % tabBtns.length];
+        state.maintTab = next.dataset.tab;
+        render();
+        main.querySelector(`[data-tab="${state.maintTab}"]`)?.focus();
+      }
+    });
+  });
+
+  document.getElementById('goBoardroomBtn')?.addEventListener('click', () => goToStage(5));
+  document.getElementById('newWoBtn')?.addEventListener('click', () => goToStage(1));
+  document.getElementById('kpiPmBtn')?.addEventListener('click', () => { state.maintTab = 'workorders'; render(); });
+  document.getElementById('kpiOverdueBtn')?.addEventListener('click', () => inspectCitation('MO-228'));
+  document.getElementById('kpiHrsBtn')?.addEventListener('click', () => goToStage(5));
+  document.getElementById('attMo228')?.addEventListener('click', () => inspectCitation('MO-228'));
+  document.getElementById('attMo234')?.addEventListener('click', () => goToStage(state.mo234.step >= 2 ? 3 : 2));
+  document.getElementById('attBoardroom')?.addEventListener('click', () => goToStage(5));
+
+  main.querySelectorAll('[data-wo]').forEach(tr => {
+    tr.addEventListener('click', () => {
+      const id = tr.dataset.wo;
+      if (id === 'MO-234') goToStage(state.mo234.step >= 2 ? 3 : 2);
+      else if (id === 'MO-228') inspectCitation('MO-228');
+      else showToast(`Opened ${id} record summary.`);
+    });
+  });
+  main.querySelectorAll('[data-eq]').forEach(tr => {
+    tr.addEventListener('click', () => openEquipmentDrilldown(tr.dataset.eq));
+  });
+  document.getElementById('importExcelBtn')?.addEventListener('click', openExcelDryRun);
+  document.getElementById('importExcelBtn2')?.addEventListener('click', openExcelDryRun);
+  document.getElementById('rep1Btn')?.addEventListener('click', openAuditPackModal);
+  document.getElementById('rep2Btn')?.addEventListener('click', () => goToStage(5));
+  document.getElementById('rep3Btn')?.addEventListener('click', () => showToast('Exported Care plan for 2027 (CSV) — 3 critical assets, 25 PMs, 2 overhauls.'));
+  document.getElementById('saveTargetsBtn')?.addEventListener('click', () => {
+    state.targets.pmCompliance = Number(document.getElementById('tPm').value) || 95;
+    state.targets.maxBreakdownHrs = Number(document.getElementById('tHrs').value) || 12;
+    state.targets.repeatThreshold = Number(document.getElementById('tRep').value) || 3;
+    showToast('Maintenance objectives updated. QMS health targets recalculated.');
+    render();
+  });
+  document.getElementById('cmmsBridgeChk')?.addEventListener('change', e => {
+    state.cmmsBridgeOn = e.target.checked;
+    showToast(state.cmmsBridgeOn ? 'External CMMS CSV evidence bridge enabled.' : 'External CMMS bridge turned off.');
+    render();
+  });
+}
+
+/* ==========================================================================
+   STAGE 5: Boardroom View (QMS Health + Audit Readiness + Bad-Actor Cost)
+   ========================================================================== */
+function renderStage5() {
+  const main = document.getElementById('mainView');
+  const m = getMetrics();
+  const mo = state.mo234;
+  const topActor = m.badActors[0];
+
+  const headline = m.seriousRiskOpen
+    ? 'A serious risk comes first, then the QMS score can rise'
+    : 'The QMS at Maple Ridge is steady, and better than a month ago';
+
+  main.innerHTML = `
+    <div class="ph">
+      <div>
+        <h1>${headline}</h1>
+        <p class="sub-line">Good morning, Jordan. Every number below traces directly back to floor work orders, photos, and quality records.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-sec" id="bBackMaintBtn">Open Maintenance</button>
+        <button type="button" class="btn-pri" id="bAuditPackBtn">Export IATF 8.5.1.5 evidence</button>
+      </div>
+    </div>
+
+    <!-- Approved Dec 28 Two Cards Side-by-Side: QMS Health & Audit Readiness -->
+    <div class="two">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="card-title">
+          <span>QMS health</span>
+          <span class="tag ${m.seriousRiskOpen ? 'late' : 'done'}">${m.seriousRiskOpen ? 'Needs action (capped at 59)' : 'Steady · Target 85'}</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:14px">
+          <div>
+            <div class="score-big">${m.qmsScore}</div>
+            <div class="hint" style="font-size:13.5px">of 100</div>
+          </div>
+          <div class="hint" style="font-size:14px">
+            ${m.seriousRiskOpen
+              ? 'Held below 60 while high-criticality Molding cell 2 repeat breakdown (MO-234) has no Checked sign-off or 8D action.'
+              : 'Up 6 since Nov 30 · Maintenance + Quality signals aligned.'}
+          </div>
+        </div>
+        <div style="display:grid;gap:6px">
+          ${m.questions.map(([q, val]) => `
+            <div class="q-row">
+              <span>${q}</span>
+              <div class="q-track"><div class="q-fill ${val < 70 ? 'warn' : val >= 85 ? 'good' : ''}" style="width:${val}%"></div></div>
+              <b style="text-align:right;font-size:13.5px">${val}</b>
+            </div>
+          `).join('')}
+        </div>
+        <div style="padding-top:8px;border-top:1px solid var(--fine-line)">
+          <div style="font-size:13.5px;font-weight:600;margin-bottom:4px">What raises it most</div>
+          ${m.overdueCount > 0 ? `<button type="button" class="row-item clickable" id="raiseMo228" style="padding:6px 4px"><div class="rt"><b>Close overdue PM MO-228 (Molding cell 2 filter)</b><small>Raises On time and IATF 8.5.1.5 readiness</small></div><span class="rd late">+4 pts →</span></button>` : ''}
+          ${!mo.escalated8D ? `<button type="button" class="row-item clickable" id="raise8D" style="padding:6px 4px"><div class="rt"><b>Escalate EQ-MC2 repeat failure to 8D</b><small>Removes serious-risk cap on Molding cell 2</small></div><span class="rd" style="color:var(--link)">Go to Stage 3 →</span></button>` : ''}
+          ${m.overdueCount === 0 && mo.escalated8D ? `<div class="hint" style="color:var(--done);font-weight:500">All high-priority Maintenance score blockers are addressed.</div>` : ''}
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="card-title">
+          <span>Audit readiness (internal)</span>
+          <span class="tag">${m.clausesReady} of 28 clauses</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:14px">
+          <div>
+            <div class="score-big">${Math.round((m.clausesReady / 28) * 100)}%</div>
+            <div class="hint" style="font-size:13.5px">can be shown today</div>
+          </div>
+          <div class="hint" style="font-size:14px">Internal readiness by evidence — never a certification claim.</div>
+        </div>
+        <div style="padding:11px 12px;border-radius:10px;background:var(--page);border:1px solid var(--line)">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <b>Clause 8.5.1.5 · Total Productive Maintenance</b>
+            <span class="tag ${m.overdueCount === 0 && mo.step === 3 && mo.overhaulScheduled ? 'done' : 'due'}">
+              ${m.overdueCount === 0 && mo.step === 3 && mo.overhaulScheduled ? 'Evidence ready' : 'Gaps open'}
+            </span>
+          </div>
+          <ul style="margin:0;padding-left:18px;font-size:13.5px;color:var(--quiet-text);display:grid;gap:3px">
+            <li>Critical equipment & spares list: <b style="color:var(--done)">Shown (3 assets)</b></li>
+            <li>PM compliance & overdue control: <b style="color:${m.overdueCount === 0 ? 'var(--done)' : 'var(--late)'}">${m.pmPct}% (${m.overdueCount} overdue)</b></li>
+            <li>Return-to-service & checklist proof (MO-234): <b style="color:${mo.step === 3 ? 'var(--done)' : 'var(--due-soon)'}">${mo.step === 3 ? 'Checked & signed' : 'Pending Checked gate'}</b></li>
+            <li>Periodic overhaul plan: <b style="color:${mo.overhaulScheduled ? 'var(--done)' : 'var(--due-soon)'}">${mo.overhaulScheduled ? 'Scheduled (Jan 12)' : 'Not scheduled yet'}</b></li>
+          </ul>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
+          <button type="button" class="btn-sec" id="addPlanBtn" style="${state.boardroomActions.addedToPlan ? 'background:var(--done-ground);border-color:var(--done);color:var(--done)' : ''}">
+            ${state.boardroomActions.addedToPlan ? '✓ Added to Improvement plan' : 'Add EQ-MC2 to Improvement plan'}
+          </button>
+          <button type="button" class="btn-sec" id="addReviewBtn" style="${state.boardroomActions.addedToReview ? 'background:var(--done-ground);border-color:var(--done);color:var(--done)' : ''}">
+            ${state.boardroomActions.addedToReview ? '✓ In Jan 21 Management review' : 'Include in Jan 21 review'}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Boardroom Decision 1: Bad-Actor Equipment (Repair vs Replace) -->
+    <div class="card">
+      <div class="card-title">
+        <span>Boardroom decision 1 — Bad-actor equipment (Repair vs. Replace)</span>
+        <span class="tag main">Click any machine to trace evidence</span>
+      </div>
+      <p class="hint" style="margin-bottom:10px">Standalone CMMS only sees maintenance repairs + downtime. Because Qualicentra links one Equipment ID to Scrap and 8D, leadership sees <b>Total Cost of Failure</b>.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Bad actor equipment ranking">
+        <table class="qc-table">
+          <thead>
+            <tr>
+              <th>Machine or tool</th>
+              <th>30d stops</th>
+              <th>Downtime</th>
+              <th>Maint. cost</th>
+              <th>Linked COPQ (Scrap + 8D)</th>
+              <th>Total failure cost</th>
+              <th>Recommended decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${m.badActors.map((eq, i) => `
+              <tr class="clickable" data-drill="${eq.id}">
+                <td data-label="Machine or tool"><span class="link-num">${eq.name}</span><div class="hint" style="font-size:12.5px">${eq.id} · ${eq.criticality} risk</div></td>
+                <td data-label="30d stops"><b>${eq.stops30d}</b></td>
+                <td data-label="Downtime">${eq.dtHrs}h ($${eq.dtCost.toLocaleString()})</td>
+                <td data-label="Maint. cost">$${eq.maintCost.toLocaleString()}</td>
+                <td data-label="Linked COPQ"><b>$${eq.copqCost.toLocaleString()}</b></td>
+                <td data-label="Total failure cost"><b style="font-size:16px;color:${i === 0 ? 'var(--late)' : 'var(--text)'}">$${eq.totalFailureCost.toLocaleString()}</b></td>
+                <td data-label="Decision"><span class="tag ${i === 0 ? 'late' : 'due'}">${i === 0 ? 'Overhaul + 8D priority' : i === 1 ? 'Keep shot-count PM' : 'Watch gauge DG-03'}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Boardroom Decision 2: Capacity Bottleneck Split -->
+    <div class="two">
+      <div class="card">
+        <div class="card-title">Boardroom decision 2 — Where capacity is actually lost</div>
+        <p class="hint" style="margin-bottom:8px">Built automatically from technicians' 2-tap delay split on every breakdown work order.</p>
+        <div class="split-bar" style="height:26px">
+          <div class="split-seg" style="width:${m.repairPct}%;background:var(--chart)"></div>
+          <div class="split-seg" style="width:${m.partsPct}%;background:#c97a00"></div>
+          <div class="split-seg" style="width:${m.techPct}%;background:#7c879c"></div>
+        </div>
+        <div class="split-legend" style="margin-bottom:12px">
+          <span><i class="swatch" style="background:var(--chart)"></i> Active repair: <b>${m.repairPct}%</b> (${(m.repairMins / 60).toFixed(1)}h)</span>
+          <span><i class="swatch" style="background:#c97a00"></i> Waiting for parts: <b>${m.partsPct}%</b> (${(m.partsMins / 60).toFixed(1)}h)</span>
+          <span><i class="swatch" style="background:#7c879c"></i> Waiting for tech: <b>${m.techPct}%</b> (${(m.techMins / 60).toFixed(1)}h)</span>
+        </div>
+        <div class="banner due">
+          <span><b>Actionable finding:</b> ${m.partsPct}% of lost capacity is waiting for spare parts (seal kit HS-42). Stocking 2 kits (~$370) avoids ~$1,200/mo in stops.</span>
+          <button type="button" class="btn-sec" id="stockSparesBtn" style="${state.boardroomActions.sparesAction ? 'background:var(--done-ground);border-color:var(--done);color:var(--done)' : ''}">
+            ${state.boardroomActions.sparesAction ? '✓ Spares action created' : 'Approve spares action'}
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Traceability chain (Floor → Boardroom)</div>
+        <div class="row-item clickable" id="trace1"><div class="ri">${ic('qr')}</div><div class="rt"><b>1. Floor QR report (Riley Okonkwo)</b><small>EQ-MC2 · ${state.floorSymptom} · Photo attached</small></div><span class="tag done">Live</span></div>
+        <div class="row-item clickable" id="trace2"><div class="ri">${ic('wrench')}</div><div class="rt"><b>2. Tech repair MO-234 (Ana Duarte)</b><small>${mo.downtime.repair + mo.downtime.parts + mo.downtime.tech} min downtime · $${mo.partCost + mo.laborCost} cost</small></div><span class="tag ${mo.step >= 2 ? 'done' : 'due'}">${['Planned','Started','Done','Checked'][mo.step]}</span></div>
+        <div class="row-item clickable" id="trace3"><div class="ri">${ic('shield')}</div><div class="rt"><b>3. Quality Checked gate (Luca Brandt)</b><small>${mo.holdCreated ? 'Lot 2612-04 held ($2,800)' : 'No hold'} · ${mo.escalated8D ? '8D PS-0415 proposed' : 'No 8D yet'}</small></div><span class="tag ${mo.step === 3 ? 'done' : 'due'}">${mo.step === 3 ? 'Signed' : 'Open'}</span></div>
+        <div class="row-item"><div class="ri">${ic('chart')}</div><div class="rt"><b>4. Boardroom rank #1: ${topActor.name}</b><small>$${topActor.totalFailureCost.toLocaleString()} combined failure cost · Zero double-typing</small></div><span class="tag main">Decide</span></div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('bBackMaintBtn')?.addEventListener('click', () => goToStage(4, { maintTab: 'dashboard' }));
+  document.getElementById('bAuditPackBtn')?.addEventListener('click', openAuditPackModal);
+  document.getElementById('raiseMo228')?.addEventListener('click', () => inspectCitation('MO-228'));
+  document.getElementById('raise8D')?.addEventListener('click', () => goToStage(3));
+  document.getElementById('trace1')?.addEventListener('click', () => goToStage(1));
+  document.getElementById('trace2')?.addEventListener('click', () => goToStage(2));
+  document.getElementById('trace3')?.addEventListener('click', () => goToStage(3));
+  document.getElementById('addPlanBtn')?.addEventListener('click', () => {
+    state.boardroomActions.addedToPlan = !state.boardroomActions.addedToPlan;
+    showToast(state.boardroomActions.addedToPlan ? 'Molding cell 2 overhaul added to plant Improvement plan.' : 'Removed from Improvement plan.');
+    render();
+  });
+  document.getElementById('addReviewBtn')?.addEventListener('click', () => {
+    state.boardroomActions.addedToReview = !state.boardroomActions.addedToReview;
+    showToast(state.boardroomActions.addedToReview ? 'Included in January 21 Management review pack.' : 'Removed from Management review.');
+    render();
+  });
+  document.getElementById('stockSparesBtn')?.addEventListener('click', () => {
+    state.boardroomActions.sparesAction = !state.boardroomActions.sparesAction;
+    showToast(state.boardroomActions.sparesAction ? 'Action created: stock 2 hydraulic seal kits (HS-42).' : 'Spares action removed.');
+    render();
+  });
+  main.querySelectorAll('[data-drill]').forEach(tr => {
+    tr.addEventListener('click', () => openEquipmentDrilldown(tr.dataset.drill));
+  });
+}
+
+/* ==========================================================================
+   Drill-Down Modals (100% Traceability, Dry-Run Excel Import, Audit Pack)
+   ========================================================================== */
+function openEquipmentDrilldown(eqId) {
+  const m = getMetrics();
+  const eq = m.badActors.find(e => e.id === eqId);
+  if (!eq) return;
+  openDialog(`${eq.name} (${eq.id}) — Full source trace`, `
+    <dl class="meta">
+      <div><dt>Equipment owner</dt><dd>${eq.owner}</dd></div>
+      <div><dt>Criticality</dt><dd><span class="tag ${eq.criticality === 'High' ? 'late' : 'due'}">${eq.criticality}</span></dd></div>
+      <div><dt>FMEA / Control plan</dt><dd>${eq.fmeaRef}</dd></div>
+      <div><dt>Calibration gauge</dt><dd>${eq.calibRef}</dd></div>
+      <div><dt>Critical spares</dt><dd>${eq.sparesNote}</dd></div>
+      <div><dt>Predictive / storage</dt><dd>${eq.predictive} · ${eq.preservation}</dd></div>
+    </dl>
+    <div class="card">
+      <div class="card-title">Total Cost of Failure breakdown (last 30 days)</div>
+      <div class="row-item"><div class="rt"><b>Unplanned downtime (${eq.dtHrs} hrs @ $220/hr)</b><small>From floor work-order timers</small></div><b>$${eq.dtCost.toLocaleString()}</b></div>
+      <div class="row-item"><div class="rt"><b>Maintenance labor + parts</b><small>Recorded on closed & done work orders</small></div><b>$${eq.maintCost.toLocaleString()}</b></div>
+      <div class="row-item"><div class="rt"><b>Linked Cost of Poor Quality (Scrap + 8Ds)</b><small>${eq.id === 'EQ-MC2' ? 'NC-1180 + PS-0412' + (state.mo234.holdCreated ? ' + NC-1182 hold' : '') : 'Linked scrap records'}</small></div><b>$${eq.copqCost.toLocaleString()}</b></div>
+      <div class="row-item"><div class="rt"><b>Combined Boardroom impact</b></div><b style="color:var(--late);font-size:16px">$${eq.totalFailureCost.toLocaleString()}</b></div>
+    </div>
+    ${eq.id === 'EQ-MC2' && state.floorPhoto ? `<div><div class="fld-label">Latest floor photo (MO-234)</div>${PHOTO_FAULT_SVG}</div>` : ''}
+  `, `
+    <button type="button" class="btn-sec" onclick="document.getElementById('qcDialog').close()">Close</button>
+    ${eq.id === 'EQ-MC2' ? `<button type="button" class="btn-pri" id="dlgGoWo">Open MO-234</button>` : ''}
+  `);
+  document.getElementById('dlgGoWo')?.addEventListener('click', () => {
+    document.getElementById('qcDialog').close();
+    goToStage(state.mo234.step >= 2 ? 3 : 2);
+  });
+}
+
+function openExcelDryRun() {
+  openDialog('Dry-run Excel import — Assets & PM schedule', `
+    <p class="hint">Previewed <b>MapleRidge_Equipment_PM_2027.xlsx</b>. Nothing is saved until an owner reconciles duplicates and approves.</p>
+    <div class="banner done"><span><b>38 rows ready to import</b> · 2 existing canonical IDs matched · 1 duplicate flagged for review.</span></div>
+    <div class="card">
+      <div class="row-item"><div class="rt"><b>EQ-MC2 · Molding cell 2</b><small>Matched existing register record (no duplicate created)</small></div><span class="tag done">Matched</span></div>
+      <div class="row-item"><div class="rt"><b>EQ-MC3 · Molding cell 3</b><small>New asset + 4 calendar PM schedules</small></div><span class="tag">New</span></div>
+      <div class="row-item"><div class="rt"><b>"Cell 2 Press" (Row 19)</b><small>Possible duplicate of EQ-MC2 — skipped until mapped</small></div><span class="tag due">Needs mapping</span></div>
+    </div>
+  `, `
+    <button type="button" class="btn-sec" onclick="document.getElementById('qcDialog').close()">Cancel</button>
+    <button type="button" class="btn-pri" id="confirmImportBtn">Confirm clean import (38 rows)</button>
+  `);
+  document.getElementById('confirmImportBtn')?.addEventListener('click', () => {
+    document.getElementById('qcDialog').close();
+    showToast('Dry-run verified. Ready for admin commit in live app.');
+  });
+}
+
+function openAuditPackModal() {
+  const m = getMetrics();
+  const mo = state.mo234;
+  openDialog('IATF 16949 Clause 8.5.1.5 — Audit evidence pack', `
+    <p class="hint">Generated directly from live Maple Ridge plant records on Dec 30, 2026. Every item links to signed floor proof.</p>
+    <div class="card">
+      <div class="row-item"><div class="rt"><b>Key equipment & critical spares list</b><small>3 critical assets · Owners & storage status recorded</small></div><span class="tag done">Included</span></div>
+      <div class="row-item"><div class="rt"><b>Documented maintenance objectives</b><small>PM compliance ${m.pmPct}% (target ${state.targets.pmCompliance}%) · Breakdown ${m.totalHrs}h (target <= ${state.targets.maxBreakdownHrs}h)</small></div><span class="tag ${m.pmPct >= state.targets.pmCompliance ? 'done' : 'due'}">Calculated</span></div>
+      <div class="row-item"><div class="rt"><b>Work order history & completion proof</b><small>MO-234 checklist, photos, ${mo.step === 3 ? 'Quality Checked sign-off' : 'pending Checked sign-off'}</small></div><span class="tag ${mo.step === 3 ? 'done' : 'due'}">${mo.step === 3 ? 'Complete' : 'Open'}</span></div>
+      <div class="row-item"><div class="rt"><b>Periodic overhaul & corrective actions</b><small>${mo.overhaulScheduled ? 'EQ-MC2 hydraulic overhaul scheduled Jan 12' : 'Overhaul pending'} · ${mo.escalated8D ? '8D PS-0415 linked' : 'No 8D yet'}</small></div><span class="tag ${mo.overhaulScheduled ? 'done' : 'due'}">${mo.overhaulScheduled ? 'Included' : 'Gap'}</span></div>
+    </div>
+  `, `
+    <button type="button" class="btn-sec" onclick="document.getElementById('qcDialog').close()">Close</button>
+    <button type="button" class="btn-pri" id="dlPackBtn">Print / Save PDF pack</button>
+  `);
+  document.getElementById('dlPackBtn')?.addEventListener('click', () => {
+    document.getElementById('qcDialog').close();
+    showToast('Audit evidence pack prepared for print / PDF export.');
+  });
+}
+
+/* ==========================================================================
+   Main Render + Global Controls
+   ========================================================================== */
+function render() {
+  renderChrome();
+  if (state.stage === 1) renderStage1();
+  else if (state.stage === 2) renderWorkOrder(false);
+  else if (state.stage === 3) renderWorkOrder(true);
+  else if (state.stage === 4) renderStage4();
+  else renderStage5();
+}
+
+// Theme toggle (Modern Web Guidance: meta[name="color-scheme"] + data-theme + localStorage)
+function updateThemeButton() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.getElementById('themeBtn').textContent = isDark ? 'Light mode' : 'Dark mode';
+}
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const next = isDark ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  document.querySelector('meta[name="color-scheme"]').content = next;
+  try { localStorage.setItem('qc-maint-theme', next); } catch (e) {}
+  updateThemeButton();
+});
+
+document.getElementById('standaloneBtn').addEventListener('click', () => {
+  state.otherModulesOn = !state.otherModulesOn;
+  showToast(state.otherModulesOn
+    ? 'Other modules switched On — showing live cross-module links.'
+    : 'Standalone mode — other modules Off, showing approved dashed stand-in forms.');
+  render();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  state = createInitialState();
+  showToast('Scenario reset to Stage 1 (Operator phone).');
+  render();
+});
+
+document.getElementById('railBtn').addEventListener('click', () => {
+  state.railCollapsed = !state.railCollapsed;
+  document.getElementById('sidebar').classList.toggle('collapsed', state.railCollapsed);
+});
+
+const toggleBuddy = () => {
+  state.buddyClosed = !state.buddyClosed;
+  document.getElementById('buddyPanel').classList.toggle('closed', state.buddyClosed);
+};
+document.getElementById('buddyCloseBtn').addEventListener('click', toggleBuddy);
+document.getElementById('buddyToggleBtn').addEventListener('click', toggleBuddy);
+document.getElementById('dlgClose').addEventListener('click', () => document.getElementById('qcDialog').close());
+document.getElementById('plantBtn').addEventListener('click', () => showToast('Plant boundary enforced: Maple Ridge records only.'));
+
+document.getElementById('searchInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    const q = e.target.value.trim().toLowerCase();
+    if (q.includes('mc2') || q.includes('cell') || q.includes('234')) {
+      openEquipmentDrilldown('EQ-MC2');
+    } else {
+      showToast(`Searched "${e.target.value.trim()}" inside Maple Ridge plant records.`);
+    }
+  }
+});
+
+document.getElementById('buddyForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const inp = document.getElementById('buddyInput');
+  const q = inp.value.trim();
+  if (!q) return;
+  const m = getMetrics();
+  state.buddyCustomMsgs.push({
+    text: `On "${q}": Molding cell 2 (EQ-MC2) is currently #1 in total failure cost ($${m.badActors[0].totalFailureCost.toLocaleString()}) with ${m.partsPct}% of plant downtime spent waiting for spare parts. Decisions stay with your team.`,
+    cites: ['EQ-MC2', 'MO-234']
+  });
+  inp.value = '';
+  renderBuddy(m);
+});
+
+updateThemeButton();
+render();
+</script>
+</body>
+</html>
