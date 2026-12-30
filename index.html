@@ -1206,8 +1206,10 @@ function createInitialState() {
       overdue: false,
       reportedBy: 'Riley Okonkwo',
       who: 'Ana Duarte',
-      downtime: { repair: 45, parts: 35, tech: 10 }, // minutes
+      downtime: { repair: 45, parts: 35, tech: 10 }, // minutes (total = 90)
+      partCode: 'HS-42',
       partUsed: 'Hydraulic seal kit HS-42',
+      partQty: 1,
       partCost: 185,
       laborCost: 135,
       donePhoto: false,
@@ -1227,6 +1229,13 @@ function createInitialState() {
       // Stand-in form state when other modules are off
       standinSaved: { problem: false, risk: false, scrap: false }
     },
+    // Single source of truth for critical spares & min-level alerts
+    spares: [
+      { code: 'HS-42', name: 'Hydraulic seal kit HS-42', equipId: 'EQ-MC2', initialStock: 1, min: 2, unitCost: 185 },
+      { code: 'HF-19', name: 'Hydraulic filter HF-19', equipId: 'EQ-MC2', initialStock: 2, min: 2, unitCost: 65 },
+      { code: 'EP-11', name: 'Ejector pins EP-11', equipId: 'EQ-T118', initialStock: 6, min: 4, unitCost: 22 },
+      { code: 'SV-04', name: 'Solenoid SV-04', equipId: 'EQ-IP1', initialStock: 1, min: 1, unitCost: 95 }
+    ],
     // Shared Equipment Register (canonical IDs across Maintenance, Calibration, FMEA, Scrap)
     equipment: [
       {
@@ -1240,12 +1249,14 @@ function createInitialState() {
         overdue: true,
         fmeaRef: 'Step 30 · Line 30.2 (Short shot)',
         calibRef: 'HG-14 (in date)',
-        sparesNote: 'Seal kit HS-42 (0 in stock — order 2), Filter HF-19 (2)',
         preservation: 'In production',
         predictive: 'Quarterly oil & vibration check',
         baseDowntimeHrs: 7.5,
         baseMaintCost: 1570,
-        baseCopqCost: 8100, // linked scrap NC-1180 + complaint PS-0412
+        baseCopqItems: [
+          { id: 'NC-1180', label: 'Scrap (140 covers, cavity 3 short shot)', cost: 4300 },
+          { id: 'PS-0412', label: 'Existing open 8D (Arbor Appliances complaint)', cost: 3800 }
+        ],
         linkedRecords: ['PS-0412', 'NC-1180', 'MO-228', 'MO-226', 'MO-219']
       },
       {
@@ -1259,12 +1270,13 @@ function createInitialState() {
         overdue: false,
         fmeaRef: 'Step 30 · Line 30.2 (Cavity 3 vent)',
         calibRef: 'Pin gauge PG-08 (in date)',
-        sparesNote: 'Ejector pins EP-11 (6 in stock)',
         preservation: 'In press · Rust inhibitor on storage',
         predictive: 'Not applicable — shot-count cleaning',
         baseDowntimeHrs: 2.0,
         baseMaintCost: 620,
-        baseCopqCost: 1950,
+        baseCopqItems: [
+          { id: 'NC-1174', label: 'Vent flash rework & scrap', cost: 1950 }
+        ],
         linkedRecords: ['PS-0412', 'MO-231']
       },
       {
@@ -1278,12 +1290,13 @@ function createInitialState() {
         overdue: false,
         fmeaRef: 'Step 40 · Line 40.1 (Insert depth)',
         calibRef: 'DG-03 (due Dec 28)',
-        sparesNote: 'Solenoid SV-04 (1 in stock)',
         preservation: 'In production',
         predictive: 'Not applicable — low-wear pneumatic',
         baseDowntimeHrs: 1.5,
         baseMaintCost: 480,
-        baseCopqCost: 1420,
+        baseCopqItems: [
+          { id: 'NC-1178', label: 'Deep insert rework & scrap', cost: 1420 }
+        ],
         linkedRecords: ['NC-1178', 'HS-0071', 'MO-233']
       }
     ],
@@ -1311,6 +1324,30 @@ function getAllWorkOrders() {
   return state.mo234Created ? [state.mo234, ...state.workOrders] : [...state.workOrders];
 }
 
+function getSpareStatus(code) {
+  const sp = state.spares.find(s => s.code === code);
+  if (!sp) return null;
+  let stock = sp.initialStock;
+  if (code === 'HS-42' && state.mo234Created && state.mo234.step >= 2) {
+    stock = Math.max(0, stock - state.mo234.partQty);
+  }
+  const belowMin = stock < sp.min;
+  const reorderApproved = code === 'HS-42' && state.boardroomActions.sparesAction;
+  return { ...sp, stock, belowMin, reorderApproved };
+}
+
+function formatEquipSpares(equipId) {
+  const list = state.spares.filter(s => s.equipId === equipId).map(s => getSpareStatus(s.code));
+  return list.map(s => {
+    const status = s.reorderApproved
+      ? `${s.stock} in stock, min ${s.min} — reorder of 2 approved`
+      : s.belowMin
+        ? `${s.stock} in stock, min ${s.min} — below min, order ${Math.max(2, s.min - s.stock)}`
+        : `${s.stock} in stock, min ${s.min}`;
+    return `${s.name} (${status})`;
+  }).join(' · ');
+}
+
 function getMetrics() {
   const mo = state.mo234;
   const created = state.mo234Created;
@@ -1330,21 +1367,39 @@ function getMetrics() {
   const pmOnTime = overdueCount === 0 ? 24 : 23;
   const pmPct = Math.round((pmOnTime / pmDue) * 100);
 
+  const lowSpares = state.spares.map(s => getSpareStatus(s.code)).filter(s => s.belowMin);
+
   // Equipment Bad-Actor rollups (Downtime @ $220/hr + Maint labor/parts + Linked COPQ scrap/complaints)
   const badActors = state.equipment.map(eq => {
     let dtHrs = eq.baseDowntimeHrs;
     let maintCost = eq.baseMaintCost;
-    let copqCost = eq.baseCopqCost;
+    const copqItems = [...eq.baseCopqItems];
+    const records = [...eq.linkedRecords];
     let stops30d = eq.id === 'EQ-MC2' ? 2 : 1;
+
     if (eq.id === 'EQ-MC2' && created) {
       dtHrs = +(dtHrs + extraHrs).toFixed(1);
       maintCost += (mo.step >= 2 ? (mo.partCost + mo.laborCost) : 0);
       stops30d += 1;
-      if (mo.holdCreated) copqCost += 2800; // suspect lot 2612-04 (140 covers)
+      records.unshift('MO-234');
+      if (mo.holdCreated) {
+        copqItems.push({ id: 'NC-1182', label: 'New lot hold from MO-234 (140 covers, lot 2612-04)', cost: 2800 });
+        records.unshift('NC-1182');
+      }
+      if (mo.escalated8D) {
+        copqItems.push({ id: 'PS-0415', label: 'New repeat-failure 8D proposed from MO-234 (open, no cost logged yet)', cost: 0 });
+        records.unshift('PS-0415');
+      }
     }
+    const copqCost = copqItems.reduce((sum, item) => sum + item.cost, 0);
     const dtCost = Math.round(dtHrs * 220);
     const totalFailureCost = dtCost + maintCost + copqCost;
-    return { ...eq, dtHrs, dtCost, maintCost, copqCost, totalFailureCost, stops30d };
+    return {
+      ...eq,
+      sparesNote: formatEquipSpares(eq.id),
+      dtHrs, dtCost, maintCost, copqCost, copqItems, totalFailureCost, stops30d,
+      linkedRecords: records
+    };
   }).sort((a, b) => b.totalFailureCost - a.totalFailureCost);
 
   // QMS Health Score (0-100) — live updates as user executes floor-to-boardroom actions
@@ -1362,12 +1417,21 @@ function getMetrics() {
   // IATF 16949 8.5.1.5 readiness clauses
   const clausesReady = 15 + (mo.step === 3 ? 1 : 0) + (mo.overhaulScheduled ? 1 : 0) + (state.boardroomActions.addedToReview ? 1 : 0);
 
+  // Baseline constants (exact pre-MO-234 snapshot for Before -> After Boardroom delta)
+  const baseline = {
+    qmsScore: 69,
+    clausesReady: 15,
+    totalHrs: 11.0,
+    mc2FailureCost: Math.round(7.5 * 220) + 1570 + 8100 // $11,320
+  };
+
   return {
     totalHrs, repairMins, partsMins, techMins, totalMins,
     repairPct: Math.round((repairMins / totalMins) * 100),
     partsPct: Math.round((partsMins / totalMins) * 100),
     techPct: Math.max(0, 100 - Math.round((repairMins / totalMins) * 100) - Math.round((partsMins / totalMins) * 100)),
     overdueCount, pmPct, pmOnTime, pmDue,
+    lowSpares,
     badActors,
     qmsScore, seriousRiskOpen,
     questions: [
@@ -1377,7 +1441,8 @@ function getMetrics() {
       ['Do fixes last', qFixesLast],
       ['Are big risks under control', qBigRisks]
     ],
-    clausesReady
+    clausesReady,
+    baseline
   };
 }
 
@@ -1553,13 +1618,14 @@ function renderBuddy(m) {
       });
     }
   } else if (state.stage === 2) {
+    const spHs = getSpareStatus('HS-42');
     notes.push({
       alert: true,
-      text: `Repeat-failure pattern detected: this is the 3rd hydraulic or vibration stop on Molding cell 2 in 30 days. ${state.otherModulesOn ? 'It also links to FMEA line 30.2 and short-shot complaint PS-0412.' : 'Recommend opening a corrective action for root cause.'}`,
+      text: `Repeat-failure pattern detected: this is the 3rd hydraulic or vibration stop on Molding cell 2 in 30 days. ${state.otherModulesOn ? 'It also links to FMEA line 30.2 and existing open 8D PS-0412.' : 'Recommend opening a corrective action for root cause.'}`,
       cites: state.otherModulesOn ? ['MO-219', 'MO-226', 'PS-0412'] : ['MO-219', 'MO-226']
     });
     notes.push({
-      text: 'Last hydraulic seal job (MO-219) took 110 min active repair and waited 60 min for parts. Check seal kit HS-42 stock when closing.',
+      text: `Last hydraulic seal job (MO-219) took 110 min active repair and waited 60 min for parts. Seal kit HS-42 is currently at ${spHs.stock} in stock (min ${spHs.min}).`,
       cites: ['MO-219', 'EQ-MC2']
     });
   } else if (state.stage === 3) {
@@ -1572,13 +1638,14 @@ function renderBuddy(m) {
     });
     if (!mo.escalated8D) {
       notes.push({
-        text: 'Three stops on EQ-MC2 in 30 days exceeds the plant repeat threshold. I suggest proposing an 8D and a periodic hydraulic overhaul — you decide.',
+        text: 'Three stops on EQ-MC2 in 30 days exceeds the plant repeat threshold. I suggest proposing new 8D PS-0415 and a periodic hydraulic overhaul — you decide.',
         cites: ['MO-234', 'MO-226', 'MO-219']
       });
     }
   } else if (state.stage === 4) {
+    const spHs = getSpareStatus('HS-42');
     notes.push({
-      text: `Breakdown hours are ${m.totalHrs} hrs this month (target <= ${state.targets.maxBreakdownHrs} hrs). ${m.partsPct}% of downtime was waiting for parts — mostly seal kit HS-42.`,
+      text: `Breakdown hours are ${m.totalHrs} hrs this month (target <= ${state.targets.maxBreakdownHrs} hrs). ${m.partsPct}% of downtime was waiting for parts — seal kit HS-42 is at ${spHs.stock} in stock (min ${spHs.min}).`,
       cites: ['Stops by machine', 'EQ-MC2']
     });
     if (m.overdueCount > 0) {
@@ -1590,13 +1657,17 @@ function renderBuddy(m) {
     }
   } else if (state.stage === 5) {
     const top = m.badActors[0];
+    const spHs = getSpareStatus('HS-42');
+    const cites = ['EQ-MC2', 'MO-234', 'NC-1180', 'PS-0412'];
+    if (mo.holdCreated) cites.push('NC-1182');
+    if (mo.escalated8D) cites.push('PS-0415');
     notes.push({
       alert: true,
-      text: `Boardroom brief drafted from live records: ${top.name} is the #1 bad actor at $${top.totalFailureCost.toLocaleString()} total impact ($${top.maintCost.toLocaleString()} repairs + $${top.dtCost.toLocaleString()} downtime + $${top.copqCost.toLocaleString()} linked scrap & complaints).`,
-      cites: ['EQ-MC2', 'MO-234', 'NC-1180', 'PS-0412']
+      text: `Boardroom brief drafted from live records: ${top.name} is the #1 bad actor at $${top.totalFailureCost.toLocaleString()} total impact ($${top.dtCost.toLocaleString()} downtime + $${top.maintCost.toLocaleString()} repairs + $${top.copqCost.toLocaleString()} linked COPQ across ${top.copqItems.map(x => x.id).join(', ')}).`,
+      cites
     });
     notes.push({
-      text: `Two actions raise QMS health fastest: (1) complete overdue MO-228 on Molding cell 2, and (2) stock 2 hydraulic seal kits to cut waiting-for-parts downtime (${m.partsPct}% of all stop hours).`,
+      text: `Two actions raise QMS health fastest: (1) complete overdue MO-228 on Molding cell 2, and (2) replenish seal kit HS-42 (${spHs.stock} in stock, min ${spHs.min}) to cut waiting-for-parts downtime (${m.partsPct}% of stop hours).`,
       cites: ['MO-228', 'EQ-MC2']
     });
   }
@@ -1874,7 +1945,7 @@ function renderWorkOrder(isQualityGate) {
             <div><dt>Reported by</dt><dd>${mo.reportedBy} (QR · 8:14 AM)</dd></div>
             <div><dt>Assigned to</dt><dd>${mo.who}</dd></div>
             <div><dt>Process & part</dt><dd>${mo.processStep}</dd></div>
-            <div><dt>Total downtime</dt><dd><b>${totalDt} min</b> (${(totalDt / 60).toFixed(1)} hrs)</dd></div>
+            <div><dt>Total downtime</dt><dd id="woTotalDt"><b>${totalDt} min</b> (${(totalDt / 60).toFixed(1)} hrs)</dd></div>
           </dl>
           <div style="display:grid;gap:10px">
             <div>
@@ -1913,8 +1984,14 @@ function renderWorkOrder(isQualityGate) {
     });
     main.querySelectorAll('[data-dt]').forEach(inp => {
       inp.addEventListener('input', e => {
-        mo.downtime[inp.dataset.dt] = Math.max(0, Number(e.target.value) || 0);
-        render();
+        const val = parseInt(e.target.value, 10);
+        mo.downtime[inp.dataset.dt] = Number.isFinite(val) && val >= 0 ? val : 0;
+        const sum = mo.downtime.repair + mo.downtime.parts + mo.downtime.tech;
+        const totEl = document.getElementById('woTotalDt');
+        if (totEl) totEl.innerHTML = `<b>${sum} min</b> (${(sum / 60).toFixed(1)} hrs)`;
+        const splitEl = document.getElementById('woSplitTotal');
+        if (splitEl) splitEl.textContent = `${mo.downtime.repair} + ${mo.downtime.parts} + ${mo.downtime.tech} = ${sum} min`;
+        renderBuddy(getMetrics());
       });
     });
     main.querySelectorAll('[data-chk]').forEach(chk => {
@@ -1935,12 +2012,13 @@ function renderWorkOrder(isQualityGate) {
       render();
     });
     document.getElementById('partCostInput')?.addEventListener('input', e => {
-      mo.partCost = Math.max(0, Number(e.target.value) || 0);
+      const val = parseInt(e.target.value, 10);
+      mo.partCost = Number.isFinite(val) && val >= 0 ? val : 0;
     });
     document.getElementById('markDoneBtn')?.addEventListener('click', () => {
       mo.step = 2;
       mo.donePhoto = true;
-      showToast('Repair marked Done. Handed to Quality for Checked return-to-service gate.');
+      showToast('Repair marked Done. Seal kit HS-42 stock dropped 1 → 0 (below min 2) — reorder alert triggered.');
       render();
     });
   } else {
@@ -1989,6 +2067,8 @@ function renderWorkOrder(isQualityGate) {
 }
 
 function renderTechExecutionCard(mo, allChecksDone) {
+  const sp = getSpareStatus('HS-42');
+  const sum = mo.downtime.repair + mo.downtime.parts + mo.downtime.tech;
   return `
     <div class="card" style="display:flex;flex-direction:column;gap:14px">
       <div class="card-title">
@@ -1999,7 +2079,10 @@ function renderTechExecutionCard(mo, allChecksDone) {
       </div>
 
       <div>
-        <div class="fld-label">Downtime split (minutes) — feeds Boardroom bottleneck chart</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+          <div class="fld-label" style="margin:0">Downtime split (minutes) — feeds Boardroom bottleneck chart</div>
+          <span class="tag" id="woSplitTotal">${mo.downtime.repair} + ${mo.downtime.parts} + ${mo.downtime.tech} = ${sum} min</span>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
           <div>
             <label class="hint" style="font-size:12.5px" for="dtRepair">Active repair</label>
@@ -2033,13 +2116,23 @@ function renderTechExecutionCard(mo, allChecksDone) {
 
       <div class="two">
         <div>
-          <label class="fld-label" for="partUsed">Part used (no full inventory required in v1)</label>
-          <input id="partUsed" class="fld-input" value="${mo.partUsed}">
+          <label class="fld-label" for="partUsed">Critical spare used (qty 1)</label>
+          <input id="partUsed" class="fld-input" value="${mo.partUsed}" readonly>
         </div>
         <div>
           <label class="fld-label" for="partCostInput">Part cost (US$)</label>
           <input id="partCostInput" type="number" min="0" class="fld-input" value="${mo.partCost}">
         </div>
+      </div>
+
+      <div class="banner ${sp.stock === 0 ? 'late' : 'due'}" style="padding:9px 12px;font-size:13.5px">
+        <span>
+          <b>Critical spare stock (HS-42):</b>
+          ${mo.step >= 2
+            ? `<b>${sp.stock} in stock</b> (was 1 → 0 after MO-234 · min ${sp.min}). ${sp.reorderApproved ? 'Reorder of 2 approved.' : 'Below minimum — alert surfaced to Maintenance & Boardroom.'}`
+            : `<b>1 in stock</b> (min ${sp.min}) → drops to <b>0</b> when repair is marked Done, triggering a below-min reorder alert.`}
+        </span>
+        <span class="tag ${sp.reorderApproved ? 'done' : 'late'}">${sp.reorderApproved ? 'Reorder approved' : `Stock ${sp.stock} / min ${sp.min}`}</span>
       </div>
 
       <div>
@@ -2092,7 +2185,7 @@ function renderQualityGateCard(mo) {
         <div style="font-weight:600;margin-bottom:6px">Repeat-failure escalation (3 stops in 30 days on EQ-MC2)</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           <button type="button" class="btn-sec" id="escalate8dBtn" style="${mo.escalated8D ? 'background:var(--done-ground);border-color:var(--done);color:var(--done)' : ''}">
-            ${mo.escalated8D ? '✓ 8D PS-0415 proposed' : (state.otherModulesOn ? 'Propose 8D in Problem solving' : 'Create corrective Action')}
+            ${mo.escalated8D ? '✓ New 8D PS-0415 proposed' : (state.otherModulesOn ? 'Propose new 8D (PS-0415)' : 'Create corrective Action')}
           </button>
           <button type="button" class="btn-sec" id="schedOverhaulBtn" style="${mo.overhaulScheduled ? 'background:var(--done-ground);border-color:var(--done);color:var(--done)' : ''}">
             ${mo.overhaulScheduled ? '✓ Hydraulic overhaul scheduled (Jan 12)' : 'Schedule periodic hydraulic overhaul'}
@@ -2113,8 +2206,8 @@ function renderConnectedCards(mo) {
     return `
       <div class="con-card live">
         <span class="mod-link">${ic('bulb', 14)} Problem solving</span>
-        <b>${mo.escalated8D ? 'Escalated to 8D PS-0415 (proposed)' : 'Linked to PS-0412 (short shot)'}</b>
-        <span class="desc">${mo.escalated8D ? 'Repeat hydraulic stop on EQ-MC2 sent to Luca Brandt for root cause.' : 'Molding cell 2 cavity 3 vent issue shares this equipment record.'}</span>
+        <b>${mo.escalated8D ? '2 linked 8Ds on EQ-MC2: PS-0412 (open) + PS-0415 (new)' : 'Existing open 8D: PS-0412 (short shot)'}</b>
+        <span class="desc">${mo.escalated8D ? 'PS-0412 covers earlier cavity 3 short shots ($3,800). PS-0415 is the new repeat-failure 8D proposed from MO-234.' : 'Earlier Arbor Appliances complaint on Molding cell 2 shares this canonical Equipment ID.'}</span>
       </div>
       <div class="con-card live">
         <span class="mod-link">${ic('shield', 14)} Process risk and control</span>
@@ -2123,7 +2216,7 @@ function renderConnectedCards(mo) {
       </div>
       <div class="con-card live">
         <span class="mod-link">${ic('bin', 14)} Scrap and rework</span>
-        <b>${mo.holdCreated ? 'NC-1182 hold active · 140 covers ($2,800)' : 'NC-1180 · 140 covers scrapped ($8,100)'}</b>
+        <b>${mo.holdCreated ? 'NC-1180 ($4,300) + new hold NC-1182 ($2,800)' : 'NC-1180 · 140 covers scrapped ($4,300)'}</b>
         <span class="desc">Scrap cost rolls directly into EQ-MC2 Total Cost of Failure in the Boardroom view.</span>
       </div>
       <div class="con-card live">
@@ -2185,9 +2278,9 @@ function renderStage4() {
     tabBody = `
       <div class="kpis">
         <button type="button" class="kpi clickable" id="kpiPmBtn">
-          <span class="kl">Planned work done on time</span>
+          <span class="kl">PM compliance</span>
           <b class="kv ${m.pmPct >= state.targets.pmCompliance ? 'good' : ''}">${m.pmPct}%</b>
-          <span class="kn">${m.pmOnTime} of ${m.pmDue} due · last 90 days (target ${state.targets.pmCompliance}%)</span>
+          <span class="kn">Planned work done on time · ${m.pmOnTime} of ${m.pmDue} due (target ${state.targets.pmCompliance}%)</span>
         </button>
         <button type="button" class="kpi clickable" id="kpiOverdueBtn">
           <span class="kl">Overdue</span>
@@ -2246,6 +2339,13 @@ function renderStage4() {
               <span class="tag done">On plan</span>
             </div>
           `}
+          ${m.lowSpares.map(sp => `
+            <button type="button" class="row-item clickable" id="attSpare-${sp.code}" data-drill-spare="${sp.equipId}">
+              <div class="ri" style="background:var(--late-ground);color:var(--late)">${ic('cog')}</div>
+              <div class="rt"><b>Critical spare below min: ${sp.name}</b><small>${sp.stock} in stock (min ${sp.min}) · ${sp.reorderApproved ? 'Reorder of 2 approved' : 'Order 2 to cut parts wait'}</small></div>
+              <span class="tag ${sp.reorderApproved ? 'done' : 'late'}">${sp.reorderApproved ? 'Ordered' : `${sp.stock} / min ${sp.min}`}</span>
+            </button>
+          `).join('')}
           <button type="button" class="row-item clickable" id="attMo234">
             <div class="ri">${ic('alert')}</div>
             <div class="rt"><b>MO-234 · ${state.mo234.what}</b><small>Molding cell 2 · 3rd stop in 30 days · Step: ${['Planned','Started','Done','Checked'][state.mo234.step]}</small></div>
@@ -2293,7 +2393,7 @@ function renderStage4() {
       <div class="card">
         <div class="table-wrap" tabindex="0" role="region" aria-label="Machines and tools register">
           <table class="qc-table">
-            <thead><tr><th>Machine or tool</th><th>Criticality</th><th>Last care</th><th>Next</th><th>IATF 8.5.1.5 notes</th><th>Links</th></tr></thead>
+            <thead><tr><th>Machine or tool</th><th>Criticality</th><th>Last care</th><th>Next</th><th>Critical spares & IATF notes</th><th>Links</th></tr></thead>
             <tbody>
               ${m.badActors.map(eq => `
                 <tr class="clickable" data-eq="${eq.id}">
@@ -2301,7 +2401,7 @@ function renderStage4() {
                   <td data-label="Criticality"><span class="tag ${eq.criticality === 'High' ? 'late' : 'due'}">${eq.criticality}</span></td>
                   <td data-label="Last care">${eq.lastCare}</td>
                   <td data-label="Next"><span class="${eq.overdue ? 'rd late' : ''}">${eq.nextCare}</span></td>
-                  <td data-label="IATF 8.5.1.5 notes" style="font-size:13.5px">${eq.predictive}<div class="hint" style="font-size:12.5px">${eq.preservation}</div></td>
+                  <td data-label="Critical spares & notes" style="font-size:13.5px">${eq.sparesNote}<div class="hint" style="font-size:12.5px">${eq.predictive} · ${eq.preservation}</div></td>
                   <td data-label="Links" style="font-size:13px;color:var(--link)">${eq.linkedRecords.length} records</td>
                 </tr>
               `).join('')}
@@ -2422,6 +2522,9 @@ function renderStage4() {
   main.querySelectorAll('[data-eq]').forEach(tr => {
     tr.addEventListener('click', () => openEquipmentDrilldown(tr.dataset.eq));
   });
+  main.querySelectorAll('[data-drill-spare]').forEach(btn => {
+    btn.addEventListener('click', () => openEquipmentDrilldown(btn.dataset.drillSpare));
+  });
   document.getElementById('importExcelBtn')?.addEventListener('click', openExcelDryRun);
   document.getElementById('importExcelBtn2')?.addEventListener('click', openExcelDryRun);
   document.getElementById('rep1Btn')?.addEventListener('click', openAuditPackModal);
@@ -2449,6 +2552,12 @@ function renderStage5() {
   const m = getMetrics();
   const mo = state.mo234;
   const topActor = m.badActors[0];
+  const spHs42 = getSpareStatus('HS-42');
+  const mc2 = m.badActors.find(e => e.id === 'EQ-MC2');
+  const dQms = m.qmsScore - m.baseline.qmsScore;
+  const dClauses = m.clausesReady - m.baseline.clausesReady;
+  const dHrs = +(m.totalHrs - m.baseline.totalHrs).toFixed(1);
+  const dCost = mc2.totalFailureCost - m.baseline.mc2FailureCost;
 
   const headline = m.seriousRiskOpen
     ? 'A serious risk comes first, then the QMS score can rise'
@@ -2463,6 +2572,17 @@ function renderStage5() {
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn-sec" id="bBackMaintBtn">Open Maintenance</button>
         <button type="button" class="btn-pri" id="bAuditPackBtn">Export IATF 8.5.1.5 evidence</button>
+      </div>
+    </div>
+
+    <!-- Live Before -> After Scenario Delta Strip -->
+    <div class="banner">
+      <div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:13.5px">
+        <b>Live delta since start of scenario:</b>
+        <span>QMS health <b>${m.baseline.qmsScore} → ${m.qmsScore}</b> (${dQms >= 0 ? '+' : ''}${dQms})</span>
+        <span>IATF clauses <b>${m.baseline.clausesReady} → ${m.clausesReady}</b> (${dClauses >= 0 ? '+' : ''}${dClauses})</span>
+        <span>Breakdown hrs <b>${m.baseline.totalHrs}h → ${m.totalHrs}h</b> (${dHrs >= 0 ? '+' : ''}${dHrs}h)</span>
+        <span>EQ-MC2 cost <b>$${m.baseline.mc2FailureCost.toLocaleString()} → $${mc2.totalFailureCost.toLocaleString()}</b> (${dCost >= 0 ? '+' : ''}$${dCost.toLocaleString()})</span>
       </div>
     </div>
 
@@ -2481,7 +2601,7 @@ function renderStage5() {
           <div class="hint" style="font-size:14px">
             ${m.seriousRiskOpen
               ? 'Held below 60 while high-criticality Molding cell 2 repeat breakdown (MO-234) has no Checked sign-off or 8D action.'
-              : 'Up 6 since Nov 30 · Maintenance + Quality signals aligned.'}
+              : `Baseline ${m.baseline.qmsScore} → ${m.qmsScore} (${dQms >= 0 ? '+' : ''}${dQms} pts) · Maintenance + Quality signals aligned.`}
           </div>
         </div>
         <div style="display:grid;gap:6px">
@@ -2496,7 +2616,7 @@ function renderStage5() {
         <div style="padding-top:8px;border-top:1px solid var(--fine-line)">
           <div style="font-size:13.5px;font-weight:600;margin-bottom:4px">What raises it most</div>
           ${m.overdueCount > 0 ? `<button type="button" class="row-item clickable" id="raiseMo228" style="padding:6px 4px"><div class="rt"><b>Close overdue PM MO-228 (Molding cell 2 filter)</b><small>Raises On time and IATF 8.5.1.5 readiness</small></div><span class="rd late">+4 pts →</span></button>` : ''}
-          ${!mo.escalated8D ? `<button type="button" class="row-item clickable" id="raise8D" style="padding:6px 4px"><div class="rt"><b>Escalate EQ-MC2 repeat failure to 8D</b><small>Removes serious-risk cap on Molding cell 2</small></div><span class="rd" style="color:var(--link)">Go to Stage 3 →</span></button>` : ''}
+          ${!mo.escalated8D ? `<button type="button" class="row-item clickable" id="raise8D" style="padding:6px 4px"><div class="rt"><b>Escalate EQ-MC2 repeat failure to 8D (PS-0415)</b><small>Removes serious-risk cap on Molding cell 2</small></div><span class="rd" style="color:var(--link)">Go to Stage 3 →</span></button>` : ''}
           ${m.overdueCount === 0 && mo.escalated8D ? `<div class="hint" style="color:var(--done);font-weight:500">All high-priority Maintenance score blockers are addressed.</div>` : ''}
         </div>
       </div>
@@ -2521,7 +2641,7 @@ function renderStage5() {
             </span>
           </div>
           <ul style="margin:0;padding-left:18px;font-size:13.5px;color:var(--quiet-text);display:grid;gap:3px">
-            <li>Critical equipment & spares list: <b style="color:var(--done)">Shown (3 assets)</b></li>
+            <li>Critical equipment & spares list: <b style="color:${spHs42.belowMin && !spHs42.reorderApproved ? 'var(--due-soon)' : 'var(--done)'}">Shown (3 assets · HS-42 stock ${spHs42.stock}/min ${spHs42.min})</b></li>
             <li>PM compliance & overdue control: <b style="color:${m.overdueCount === 0 ? 'var(--done)' : 'var(--late)'}">${m.pmPct}% (${m.overdueCount} overdue)</b></li>
             <li>Return-to-service & checklist proof (MO-234): <b style="color:${mo.step === 3 ? 'var(--done)' : 'var(--due-soon)'}">${mo.step === 3 ? 'Checked & signed' : 'Pending Checked gate'}</b></li>
             <li>Periodic overhaul plan: <b style="color:${mo.overhaulScheduled ? 'var(--done)' : 'var(--due-soon)'}">${mo.overhaulScheduled ? 'Scheduled (Jan 12)' : 'Not scheduled yet'}</b></li>
@@ -2590,10 +2710,10 @@ function renderStage5() {
           <span><i class="swatch" style="background:#c97a00"></i> Waiting for parts: <b>${m.partsPct}%</b> (${(m.partsMins / 60).toFixed(1)}h)</span>
           <span><i class="swatch" style="background:#7c879c"></i> Waiting for tech: <b>${m.techPct}%</b> (${(m.techMins / 60).toFixed(1)}h)</span>
         </div>
-        <div class="banner due">
-          <span><b>Actionable finding:</b> ${m.partsPct}% of lost capacity is waiting for spare parts (seal kit HS-42). Stocking 2 kits (~$370) avoids ~$1,200/mo in stops.</span>
+        <div class="banner ${spHs42.reorderApproved ? 'done' : 'due'}">
+          <span><b>Actionable finding:</b> ${m.partsPct}% of lost capacity is waiting for spare parts. Seal kit HS-42 is at <b>${spHs42.stock} in stock (min ${spHs42.min})</b>. Stocking 2 kits (~$370) avoids ~$1,200/mo in stops.</span>
           <button type="button" class="btn-sec" id="stockSparesBtn" style="${state.boardroomActions.sparesAction ? 'background:var(--done-ground);border-color:var(--done);color:var(--done)' : ''}">
-            ${state.boardroomActions.sparesAction ? '✓ Spares action created' : 'Approve spares action'}
+            ${state.boardroomActions.sparesAction ? '✓ Spares reorder approved' : 'Approve spares action'}
           </button>
         </div>
       </div>
@@ -2601,9 +2721,9 @@ function renderStage5() {
       <div class="card">
         <div class="card-title">Traceability chain (Floor → Boardroom)</div>
         <div class="row-item clickable" id="trace1"><div class="ri">${ic('qr')}</div><div class="rt"><b>1. Floor QR report (Riley Okonkwo)</b><small>EQ-MC2 · ${state.floorSymptom} · Photo attached</small></div><span class="tag done">Live</span></div>
-        <div class="row-item clickable" id="trace2"><div class="ri">${ic('wrench')}</div><div class="rt"><b>2. Tech repair MO-234 (Ana Duarte)</b><small>${mo.downtime.repair + mo.downtime.parts + mo.downtime.tech} min downtime · $${mo.partCost + mo.laborCost} cost</small></div><span class="tag ${mo.step >= 2 ? 'done' : 'due'}">${['Planned','Started','Done','Checked'][mo.step]}</span></div>
-        <div class="row-item clickable" id="trace3"><div class="ri">${ic('shield')}</div><div class="rt"><b>3. Quality Checked gate (Luca Brandt)</b><small>${mo.holdCreated ? 'Lot 2612-04 held ($2,800)' : 'No hold'} · ${mo.escalated8D ? '8D PS-0415 proposed' : 'No 8D yet'}</small></div><span class="tag ${mo.step === 3 ? 'done' : 'due'}">${mo.step === 3 ? 'Signed' : 'Open'}</span></div>
-        <div class="row-item"><div class="ri">${ic('chart')}</div><div class="rt"><b>4. Boardroom rank #1: ${topActor.name}</b><small>$${topActor.totalFailureCost.toLocaleString()} combined failure cost · Zero double-typing</small></div><span class="tag main">Decide</span></div>
+        <div class="row-item clickable" id="trace2"><div class="ri">${ic('wrench')}</div><div class="rt"><b>2. Tech repair MO-234 (Ana Duarte)</b><small>${mo.downtime.repair + mo.downtime.parts + mo.downtime.tech} min downtime (${mo.downtime.repair}/${mo.downtime.parts}/${mo.downtime.tech}) · $${mo.partCost + mo.laborCost} · HS-42 stock ${spHs42.stock}</small></div><span class="tag ${mo.step >= 2 ? 'done' : 'due'}">${['Planned','Started','Done','Checked'][mo.step]}</span></div>
+        <div class="row-item clickable" id="trace3"><div class="ri">${ic('shield')}</div><div class="rt"><b>3. Quality Checked gate (Luca Brandt)</b><small>${mo.holdCreated ? 'NC-1182 lot hold ($2,800)' : 'No hold'} · ${mo.escalated8D ? 'New 8D PS-0415 proposed' : 'No new 8D yet'}</small></div><span class="tag ${mo.step === 3 ? 'done' : 'due'}">${mo.step === 3 ? 'Signed' : 'Open'}</span></div>
+        <div class="row-item"><div class="ri">${ic('chart')}</div><div class="rt"><b>4. Boardroom rank #1: ${topActor.name}</b><small>$${topActor.totalFailureCost.toLocaleString()} total failure cost · Zero double-typing</small></div><span class="tag main">Decide</span></div>
       </div>
     </div>
   `;
@@ -2648,15 +2768,17 @@ function openEquipmentDrilldown(eqId) {
       <div><dt>Criticality</dt><dd><span class="tag ${eq.criticality === 'High' ? 'late' : 'due'}">${eq.criticality}</span></dd></div>
       <div><dt>FMEA / Control plan</dt><dd>${eq.fmeaRef}</dd></div>
       <div><dt>Calibration gauge</dt><dd>${eq.calibRef}</dd></div>
-      <div><dt>Critical spares</dt><dd>${eq.sparesNote}</dd></div>
+      <div><dt>Critical spares (live)</dt><dd>${eq.sparesNote}</dd></div>
       <div><dt>Predictive / storage</dt><dd>${eq.predictive} · ${eq.preservation}</dd></div>
     </dl>
     <div class="card">
       <div class="card-title">Total Cost of Failure breakdown (last 30 days)</div>
-      <div class="row-item"><div class="rt"><b>Unplanned downtime (${eq.dtHrs} hrs @ $220/hr)</b><small>From floor work-order timers</small></div><b>$${eq.dtCost.toLocaleString()}</b></div>
-      <div class="row-item"><div class="rt"><b>Maintenance labor + parts</b><small>Recorded on closed & done work orders</small></div><b>$${eq.maintCost.toLocaleString()}</b></div>
-      <div class="row-item"><div class="rt"><b>Linked Cost of Poor Quality (Scrap + 8Ds)</b><small>${eq.id === 'EQ-MC2' ? 'NC-1180 + PS-0412' + (state.mo234.holdCreated ? ' + NC-1182 hold' : '') : 'Linked scrap records'}</small></div><b>$${eq.copqCost.toLocaleString()}</b></div>
-      <div class="row-item"><div class="rt"><b>Combined Boardroom impact</b></div><b style="color:var(--late);font-size:16px">$${eq.totalFailureCost.toLocaleString()}</b></div>
+      <div class="row-item"><div class="rt"><b>Unplanned downtime (${eq.dtHrs} hrs @ $220/hr)</b><small>From floor work-order timers (MO-219, MO-226${state.mo234Created && eq.id === 'EQ-MC2' ? ', MO-234' : ''})</small></div><b>$${eq.dtCost.toLocaleString()}</b></div>
+      <div class="row-item"><div class="rt"><b>Maintenance labor + parts</b><small>Recorded on completed & done work orders</small></div><b>$${eq.maintCost.toLocaleString()}</b></div>
+      ${eq.copqItems.map(item => `
+        <div class="row-item"><div class="rt"><b>${item.id} · ${item.label}</b><small>Linked quality record on ${eq.id}</small></div><b>${item.cost > 0 ? '$' + item.cost.toLocaleString() : 'Open ($0)'}</b></div>
+      `).join('')}
+      <div class="row-item"><div class="rt"><b>Combined Boardroom impact</b><small>Downtime ($${eq.dtCost.toLocaleString()}) + Maint ($${eq.maintCost.toLocaleString()}) + Linked COPQ ($${eq.copqCost.toLocaleString()})</small></div><b style="color:var(--late);font-size:16px">$${eq.totalFailureCost.toLocaleString()}</b></div>
     </div>
     ${eq.id === 'EQ-MC2' && state.floorPhoto ? `<div><div class="fld-label">Latest floor photo (MO-234)</div>${PHOTO_FAULT_SVG}</div>` : ''}
   `, `
