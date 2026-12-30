@@ -35,7 +35,7 @@ try {
   --step-done: #34598f;
   --late: #b3261e;
   --late-ground: #fce8e6;
-  --due-soon: #7a4700;
+  --due-soon: #854d00;
   --due-soon-ground: #fdf0d3;
   --done: #2f6f1d;
   --done-ground: #e6f3dc;
@@ -55,11 +55,11 @@ try {
 
   --space-block-gap: 14px;
   --space-card-gap: 12px;
-  --corner-state: 6px;
-  --corner-field: 7px;
+  --corner-state: 8px;
+  --corner-field: 8px;
   --corner-button: 8px;
-  --corner-card: 12px;
-  --corner-operator-button: 14px;
+  --corner-card: 8px;
+  --corner-operator-button: 8px;
   --shadow-tooltip: 0 4px 16px rgba(0,0,0,.22);
 }
 
@@ -153,7 +153,7 @@ p { margin: 0; }
   white-space: nowrap;
 }
 .story-pill {
-  font: 500 12px/1 var(--font-body);
+  font: 500 13px/1 var(--font-body);
   background: #067a62;
   color: #ffffff;
   border-radius: 6px;
@@ -194,7 +194,7 @@ p { margin: 0; }
   width: 18px; height: 18px;
   border-radius: 50%;
   display: inline-grid; place-items: center;
-  font-size: 11px; font-weight: 700;
+  font-size: 13px; font-weight: 700;
   background: #314568; color: #ffffff;
 }
 .story-step[aria-current="step"] .num { background: #243249; color: #ffffff; }
@@ -216,13 +216,13 @@ p { margin: 0; }
   border: 1px solid #4c6288;
   background: #22304a;
   color: #eef1f7;
-  font-size: 12.5px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .story-toggle:hover { background: #2d4061; }
 .story-toggle[aria-pressed="true"] {
   background: #fdf0d3;
-  color: #7a4700;
+  color: #854d00;
   border-color: #fdf0d3;
   font-weight: 600;
 }
@@ -311,11 +311,11 @@ p { margin: 0; }
   color: var(--late);
   border-radius: 9px;
   padding: 0 7px;
-  font: 600 12.5px/18px var(--font-body);
+  font: 600 13px/18px var(--font-body);
 }
 .ni .tag-mini {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 13px;
   padding: 1px 6px;
   border-radius: 6px;
   background: rgba(255,255,255,0.12);
@@ -452,7 +452,7 @@ p { margin: 0; }
   flex-wrap: wrap;
   gap: 5px;
   margin-top: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--quiet-text);
 }
 .cite-btn {
@@ -461,7 +461,7 @@ p { margin: 0; }
   color: var(--link);
   border-radius: 6px;
   padding: 2px 7px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 .cite-btn:hover { border-color: var(--link); }
@@ -730,7 +730,7 @@ table.qc-table tbody tr.clickable:hover td { background: var(--page); }
 .bar-val { font-weight: 600; color: var(--text); font-size: 13px; margin-bottom: 3px; }
 .bar-fill { width: 100%; max-width: 44px; background: var(--chart); border-radius: 4px 4px 0 0; transition: height .3s ease; }
 .bar-fill.highlight { background: var(--late); }
-.bar-lbl { margin-top: 4px; font-size: 12.5px; }
+.bar-lbl { margin-top: 4px; font-size: 13px; }
 
 /* Stacked Split Bar */
 .split-bar {
@@ -809,7 +809,7 @@ table.qc-table tbody tr.clickable:hover td { background: var(--page); }
 .phone-bot-btn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   border: 0; background: transparent; color: var(--menu-quiet-text);
-  border-radius: 8px; font-size: 12.5px;
+  border-radius: 8px; font-size: 13px;
 }
 .phone-bot-btn.on { background: var(--menu-open); color: #ffffff; font-weight: 600; }
 .op-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -938,6 +938,19 @@ dialog.qc-dialog::backdrop { background: rgba(11, 17, 28, 0.55); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+@media (max-width: 1099px) {
+  button, input, select { min-height: 44px; }
+}
+@media print {
+  body, .app-shell, .page-scroll, .card, .kpi, .banner {
+    background: #ffffff !important;
+    color: #172133 !important;
+    border-color: #172133 !important;
+  }
+  .story-bar, .sidebar, .topbar, .buddy, .toast { display: none !important; }
+  .page-scroll { overflow: visible !important; padding: 0 !important; }
+}
 </style>
 </head>
 <body>
@@ -985,7 +998,7 @@ dialog.qc-dialog::backdrop { background: rgba(11, 17, 28, 0.55); }
         <svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM9.5 5v14"/></svg>
       </button>
       <span class="topbar-title" id="topbarTitle">Maintenance</span>
-      <span class="topbar-role" id="topbarRole">Operator · Riley Okonkwo</span>
+      <span class="topbar-role" id="topbarRole">Quality Inspector · Riley Okonkwo</span>
       <div class="search-box">
         <svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4"/></svg>
         <input type="search" id="searchInput" placeholder="Search everything" aria-label="Search everything">
@@ -1072,7 +1085,7 @@ const PHOTO_FAULT_SVG = `<svg viewBox="0 0 320 118" width="100%" height="96" rol
   <circle cx="232" cy="56" r="34" fill="#f8fafc" stroke="#94a3b8" stroke-width="3"/>
   <path d="M232 56 L254 39" stroke="#b3261e" stroke-width="3" stroke-linecap="round"/>
   <circle cx="232" cy="56" r="4" fill="#243249"/>
-  <text x="198" y="106" fill="#fde68a" font-size="11" font-family="system-ui, sans-serif">EQ-MC2 · 08:14 · Seal weep</text>
+  <text x="198" y="106" fill="#fde68a" font-size="13" font-family="system-ui, sans-serif">EQ-MC2 · 08:14 · Seal weep</text>
 </svg>`;
 
 const PHOTO_DONE_SVG = `<svg viewBox="0 0 320 100" width="100%" height="84" role="img" aria-label="Photo of clean replaced hydraulic seal and normal pressure gauge" style="border-radius:8px;display:block">
@@ -1083,7 +1096,7 @@ const PHOTO_DONE_SVG = `<svg viewBox="0 0 320 100" width="100%" height="84" role
   <circle cx="234" cy="48" r="28" fill="#f8fafc" stroke="#2f6f1d" stroke-width="3"/>
   <path d="M234 48 L224 28" stroke="#2f6f1d" stroke-width="3" stroke-linecap="round"/>
   <circle cx="234" cy="48" r="3.5" fill="#243249"/>
-  <text x="184" y="90" fill="#8fd07a" font-size="11" font-family="system-ui, sans-serif">Seal HS-42 fitted · Dry</text>
+  <text x="184" y="90" fill="#8fd07a" font-size="13" font-family="system-ui, sans-serif">Seal HS-42 fitted · Dry</text>
 </svg>`;
 
 /* ==========================================================================
@@ -1474,10 +1487,10 @@ function openDialog(title, bodyHtml, footHtml) {
    Navigation & Stage Transitions
    ========================================================================== */
 const STAGES = [
-  { id: 1, short: 'Floor QR', title: 'Operator phone', role: 'Operator · Riley Okonkwo', initials: 'RO', top: 'Operator home' },
-  { id: 2, short: 'Tech work order', title: 'Maintenance execution', role: 'Technician · Ana Duarte', initials: 'AD', top: 'Maintenance' },
-  { id: 3, short: 'Quality Checked', title: 'Return-to-service gate', role: 'Quality · Luca Brandt', initials: 'LB', top: 'Maintenance' },
-  { id: 4, short: 'Maint dashboard', title: 'Maintenance module', role: 'Maint. Lead · Ana Duarte', initials: 'AD', top: 'Maintenance' },
+  { id: 1, short: 'Floor QR', title: 'Operator phone', role: 'Quality Inspector · Riley Okonkwo', initials: 'RO', top: 'Operator home' },
+  { id: 2, short: 'Tech work order', title: 'Maintenance execution', role: 'Quality Engineer · Ana Duarte', initials: 'AD', top: 'Maintenance' },
+  { id: 3, short: 'Quality Checked', title: 'Return-to-service gate', role: 'Plant Quality Manager · Luca Brandt', initials: 'LB', top: 'Maintenance' },
+  { id: 4, short: 'Maint dashboard', title: 'Maintenance module', role: 'Quality Engineer · Ana Duarte', initials: 'AD', top: 'Maintenance' },
   { id: 5, short: 'Boardroom view', title: 'QMS health & Bad actors', role: 'Plant Manager · Jordan Patel', initials: 'JP', top: 'Home' }
 ];
 
@@ -1556,11 +1569,11 @@ function renderChrome() {
     ${state.otherModulesOn ? `
       <button type="button" class="ni" data-nav="problem">${ic('bulb')} <span class="hide-rail">Problem solving</span></button>
       <button type="button" class="ni" data-nav="scrap">${ic('bin')} <span class="hide-rail">Scrap and rework</span></button>
-    ` : `<div class="hide-rail" style="padding:4px 10px;font-size:12.5px;color:var(--menu-quiet-text)">Off in standalone test</div>`}
+    ` : `<div class="hide-rail" style="padding:4px 10px;font-size: 13px;color:var(--menu-quiet-text)">Off in standalone test</div>`}
     <div class="nav-group hide-rail">Prevent</div>
     ${state.otherModulesOn ? `
       <button type="button" class="ni" data-nav="risk">${ic('shield')} <span class="hide-rail">Process risk</span></button>
-    ` : `<div class="hide-rail" style="padding:4px 10px;font-size:12.5px;color:var(--menu-quiet-text)">Off in standalone test</div>`}
+    ` : `<div class="hide-rail" style="padding:4px 10px;font-size: 13px;color:var(--menu-quiet-text)">Off in standalone test</div>`}
     <div class="nav-group hide-rail">Run</div>
     ${state.otherModulesOn ? `
       <button type="button" class="ni" data-nav="calib">${ic('gauge')} <span class="hide-rail">Calibration</span></button>
@@ -2085,15 +2098,15 @@ function renderTechExecutionCard(mo, allChecksDone) {
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
           <div>
-            <label class="hint" style="font-size:12.5px" for="dtRepair">Active repair</label>
+            <label class="hint" style="font-size: 13px" for="dtRepair">Active repair</label>
             <input id="dtRepair" type="number" min="0" step="5" class="fld-input" data-dt="repair" value="${mo.downtime.repair}">
           </div>
           <div>
-            <label class="hint" style="font-size:12.5px" for="dtParts">Waiting for parts</label>
+            <label class="hint" style="font-size: 13px" for="dtParts">Waiting for parts</label>
             <input id="dtParts" type="number" min="0" step="5" class="fld-input" data-dt="parts" value="${mo.downtime.parts}">
           </div>
           <div>
-            <label class="hint" style="font-size:12.5px" for="dtTech">Waiting for tech</label>
+            <label class="hint" style="font-size: 13px" for="dtTech">Waiting for tech</label>
             <input id="dtTech" type="number" min="0" step="5" class="fld-input" data-dt="tech" value="${mo.downtime.tech}">
           </div>
         </div>
@@ -2397,11 +2410,11 @@ function renderStage4() {
             <tbody>
               ${m.badActors.map(eq => `
                 <tr class="clickable" data-eq="${eq.id}">
-                  <td data-label="Machine or tool"><span class="link-num">${eq.name}</span><div class="hint" style="font-size:12.5px">${eq.id} · ${eq.type}</div></td>
+                  <td data-label="Machine or tool"><span class="link-num">${eq.name}</span><div class="hint" style="font-size: 13px">${eq.id} · ${eq.type}</div></td>
                   <td data-label="Criticality"><span class="tag ${eq.criticality === 'High' ? 'late' : 'due'}">${eq.criticality}</span></td>
                   <td data-label="Last care">${eq.lastCare}</td>
                   <td data-label="Next"><span class="${eq.overdue ? 'rd late' : ''}">${eq.nextCare}</span></td>
-                  <td data-label="Critical spares & notes" style="font-size:13.5px">${eq.sparesNote}<div class="hint" style="font-size:12.5px">${eq.predictive} · ${eq.preservation}</div></td>
+                  <td data-label="Critical spares & notes" style="font-size:13.5px">${eq.sparesNote}<div class="hint" style="font-size: 13px">${eq.predictive} · ${eq.preservation}</div></td>
                   <td data-label="Links" style="font-size:13px;color:var(--link)">${eq.linkedRecords.length} records</td>
                 </tr>
               `).join('')}
@@ -2681,7 +2694,7 @@ function renderStage5() {
           <tbody>
             ${m.badActors.map((eq, i) => `
               <tr class="clickable" data-drill="${eq.id}">
-                <td data-label="Machine or tool"><span class="link-num">${eq.name}</span><div class="hint" style="font-size:12.5px">${eq.id} · ${eq.criticality} risk</div></td>
+                <td data-label="Machine or tool"><span class="link-num">${eq.name}</span><div class="hint" style="font-size: 13px">${eq.id} · ${eq.criticality} risk</div></td>
                 <td data-label="30d stops"><b>${eq.stops30d}</b></td>
                 <td data-label="Downtime">${eq.dtHrs}h ($${eq.dtCost.toLocaleString()})</td>
                 <td data-label="Maint. cost">$${eq.maintCost.toLocaleString()}</td>
